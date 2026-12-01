@@ -1,0 +1,15 @@
+{
+  "item_id": "g017",
+  "title": "Rain Viaduct Silver lane 1",
+  "brief": "Carry sprint through most of the route. Shorten your airtime by releasing jump.\n\nRecord your own input tape for Rain Viaduct and finish in 240 ticks or fewer. Use docs/FORMAT.md to write one file at runs/g017.json. Check it with node tools/desk-check/local.mjs runs/g017.json, then open a pull request titled g017.",
+  "acceptance": "One valid runs/g017.json for viaduct with decoded inputs distinct from every merged run, first finish at or before tick 240, and within 264 input ticks, 360 tape pairs and 4096 bytes. The local check must print ACCEPTED.",
+  "points": 20,
+  "slot_path": "runs/g017.json",
+  "check_kind": "auto",
+  "depends_on": [],
+  "spec": {
+    "course": "viaduct",
+    "target_ticks": 240,
+    "max_input_ticks": 264
+  }
+}

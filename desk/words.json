@@ -1,0 +1,11 @@
+{
+  "slug": "ghost-run",
+  "title": "Ghost Run",
+  "summary": "Build a league of ghost runs across three obstacle courses. Submit an input tape and race the accepted runs in your browser.",
+  "item_one": "lane",
+  "item_many": "lanes",
+  "built_one": "run",
+  "built_many": "runs",
+  "whole_name": "league",
+  "site_label": "Race the ghosts"
+}

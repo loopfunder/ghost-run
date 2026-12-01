@@ -1,0 +1,27 @@
+{
+  "id": "terminus",
+  "title": "Last Terminus",
+  "description": "Tight beam exits lead into long gaps and high barriers. Carry speed and choose when to release jump.",
+  "finish": 1008,
+  "spans": [
+    [75, 96, "barrier", 19],
+    [117, 139, "beam", 10],
+    [156, 195, "pit"],
+    [211, 222, "beam", 12],
+    [258, 276, "barrier", 23],
+    [300, 330, "beam", 11],
+    [344, 380, "pit"],
+    [392, 405, "barrier", 11],
+    [428, 448, "beam", 10],
+    [464, 505, "pit"],
+    [536, 550, "barrier", 24],
+    [579, 601, "beam", 12],
+    [620, 642, "barrier", 20],
+    [666, 702, "pit"],
+    [719, 736, "beam", 10],
+    [761, 780, "barrier", 19],
+    [804, 842, "pit"],
+    [862, 882, "beam", 9],
+    [908, 925, "barrier", 18]
+  ]
+}

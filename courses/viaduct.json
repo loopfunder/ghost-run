@@ -1,0 +1,20 @@
+{
+  "id": "viaduct",
+  "title": "Rain Viaduct",
+  "description": "Wide gaps reward a held jump. Release quickly when a beam follows your landing.",
+  "finish": 864,
+  "spans": [
+    [86, 106, "beam", 12],
+    [138, 174, "pit"],
+    [207, 219, "barrier", 15],
+    [243, 268, "beam", 10],
+    [340, 369, "pit"],
+    [409, 430, "barrier", 17],
+    [463, 494, "pit"],
+    [514, 539, "beam", 10],
+    [583, 602, "barrier", 19],
+    [638, 674, "pit"],
+    [706, 731, "beam", 13],
+    [768, 781, "barrier", 13]
+  ]
+}

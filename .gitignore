@@ -1,0 +1,18 @@
+node_modules/
+.DS_Store
+*.log
+# CI scratch space; never committed
+scratch/
+base/
+pr.git/
+_site/
+# generated site registry
+runs/index.json
+.env
+.env.*
+# local handoff, project inputs and build scratch
+witnesses/
+.scratch/
+SPEC.md
+IDEA.json
+.claude/

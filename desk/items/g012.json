@@ -1,0 +1,15 @@
+{
+  "item_id": "g012",
+  "title": "Last Terminus Bronze lane 2",
+  "brief": "A warm-up. Sprint across gaps and let go of jump before yellow beams.\n\nRecord your own input tape for Last Terminus and finish in 298 ticks or fewer. Use docs/FORMAT.md to write one file at runs/g012.json. Check it with node tools/desk-check/local.mjs runs/g012.json, then open a pull request titled g012.",
+  "acceptance": "One valid runs/g012.json for terminus with decoded inputs distinct from every merged run, first finish at or before tick 298, and within 322 input ticks, 360 tape pairs and 4096 bytes. The local check must print ACCEPTED.",
+  "points": 10,
+  "slot_path": "runs/g012.json",
+  "check_kind": "auto",
+  "depends_on": [],
+  "spec": {
+    "course": "terminus",
+    "target_ticks": 298,
+    "max_input_ticks": 322
+  }
+}

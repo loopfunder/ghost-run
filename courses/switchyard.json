@@ -1,0 +1,16 @@
+{
+  "id": "switchyard",
+  "title": "Switchyard",
+  "description": "Short barriers teach jump timing. Clear the two service pits and duck under the yellow beams.",
+  "finish": 720,
+  "spans": [
+    [86, 101, "barrier", 9],
+    [174, 197, "pit"],
+    [231, 252, "beam", 10],
+    [302, 320, "barrier", 14],
+    [405, 431, "pit"],
+    [478, 493, "barrier", 8],
+    [522, 547, "beam", 10],
+    [606, 623, "barrier", 12]
+  ]
+}

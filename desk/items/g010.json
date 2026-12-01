@@ -1,0 +1,15 @@
+{
+  "item_id": "g010",
+  "title": "Rain Viaduct Bronze lane 3",
+  "brief": "A warm-up. Sprint across gaps and let go of jump before yellow beams.\n\nRecord your own input tape for Rain Viaduct and finish in 276 ticks or fewer. Use docs/FORMAT.md to write one file at runs/g010.json. Check it with node tools/desk-check/local.mjs runs/g010.json, then open a pull request titled g010.",
+  "acceptance": "One valid runs/g010.json for viaduct with decoded inputs distinct from every merged run, first finish at or before tick 276, and within 300 input ticks, 360 tape pairs and 4096 bytes. The local check must print ACCEPTED.",
+  "points": 10,
+  "slot_path": "runs/g010.json",
+  "check_kind": "auto",
+  "depends_on": [],
+  "spec": {
+    "course": "viaduct",
+    "target_ticks": 276,
+    "max_input_ticks": 300
+  }
+}

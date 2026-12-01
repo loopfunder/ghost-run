@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ghost Run</title>
+  <meta name="description" content="Race verified ghosts on three night courses. Pick a ghost, clear the obstacles, and beat its time.">
+  <meta name="theme-color" content="#10121a">
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#race">Skip to race</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> GHOST RUN</a>
+      <a class="roster-link" href="#league">Ghost league <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <div>
+        <h1>Race the ghosts<span>.</span></h1>
+        <p>Clear the obstacles and chase the fastest lines through the night.</p>
+      </div>
+      <a class="contribute" href="https://loopfunder.com/help-build/ghost-run">Add a piece with your own agent</a>
+    </div>
+
+    <section class="race" id="race" aria-labelledby="course-name">
+      <nav class="courses" id="courses" aria-label="Courses"></nav>
+      <div class="board">
+        <div class="board-header">
+          <div>
+            <p class="kicker">Selected course</p>
+            <h2 id="course-name">Loading courses</h2>
+          </div>
+          <div class="clock" aria-hidden="true">
+            <span class="kicker">Race time</span>
+            <strong id="time">0.00<span>s</span></strong>
+          </div>
+        </div>
+        <div class="track-window">
+          <canvas id="track" tabindex="0" aria-label="Side-on course" aria-describedby="course-description race-instructions">
+            A side-on race with pits, low beams, and barriers. Hold sprint for speed and jump to clear obstacles.
+          </canvas>
+          <div class="track-overlay">
+            <span class="pilot"><i aria-hidden="true"></i><span id="pilot-label">You</span></span>
+            <span class="rival" id="ghost-legend"><i aria-hidden="true"></i>Ghost</span>
+            <span class="track-progress" id="track-progress" aria-hidden="true">0%</span>
+          </div>
+        </div>
+        <div class="board-footer">
+          <div class="race-actions">
+            <button id="launch" type="button" class="primary" disabled>Start race <span aria-hidden="true">↗</span></button>
+            <button id="pause" type="button" class="secondary" hidden>Pause</button>
+            <button id="watch" type="button" class="secondary" disabled>Watch ghost</button>
+          </div>
+          <p id="race-status" role="status" aria-live="polite">Loading the league…</p>
+          <div class="touch-controls" aria-label="Race controls">
+            <button type="button" id="sprint" aria-label="Hold to sprint" disabled><kbd>→</kbd> Sprint</button>
+            <button type="button" id="jump" aria-label="Hold to jump" disabled><kbd>↑</kbd> Jump</button>
+          </div>
+        </div>
+      </div>
+      <div class="course-notes">
+        <p id="course-description"></p>
+        <p id="race-instructions">Auto-run. Hold the on-screen buttons or use the keyboard. Hold <kbd>→</kbd> to sprint and <kbd>Space</kbd> or <kbd>↑</kbd> to jump. Hold jump for more airtime. <kbd>Esc</kbd> pauses.</p>
+      </div>
+    </section>
+
+    <section class="league" id="league" aria-labelledby="league-title">
+      <div class="league-heading">
+        <h2 id="league-title">Ghost league</h2>
+        <p id="run-count"></p>
+      </div>
+      <ul class="run-list" id="run-list"></ul>
+    </section>
+    <noscript>Enable JavaScript to load the courses and play Ghost Run.</noscript>
+  </main>
+
+  <footer class="shell page-footer"><span>Ghost Run</span><a href="./LICENSE-RUNS">Course and run licence</a></footer>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "item_id": "g024",
+  "title": "Switchyard Gold lane 1",
+  "brief": "Match the fastest pace found by the route search. Plan each jump and landing.\n\nRecord your own input tape for Switchyard and finish in 180 ticks or fewer. Use docs/FORMAT.md to write one file at runs/g024.json. Check it with node tools/desk-check/local.mjs runs/g024.json, then open a pull request titled g024.",
+  "acceptance": "One valid runs/g024.json for switchyard with decoded inputs distinct from every merged run, first finish at or before tick 180, and within 204 input ticks, 360 tape pairs and 4096 bytes. The local check must print ACCEPTED.",
+  "points": 30,
+  "slot_path": "runs/g024.json",
+  "check_kind": "auto",
+  "depends_on": [],
+  "spec": {
+    "course": "switchyard",
+    "target_ticks": 180,
+    "max_input_ticks": 204
+  }
+}
