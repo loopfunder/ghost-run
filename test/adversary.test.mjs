@@ -86,7 +86,7 @@ test('independent interval oracle agrees on 1800 generated course and tape judge
     const previous = n % 13 === 0 ? [buttons.slice()] : [];
     const predicted = judge(course, buttons, target, limit, previous);
     const result = checkRun(JSON.stringify({ id: 'g004', title: 'Trial', course: course.id, tape: encode(buttons) }), {
-      itemId: 'g004', course, spec: { course: course.id, target_ticks: target, max_input_ticks: limit },
+      itemId: 'g004', course, spec: { quality: {flights:0, peaks:0, widths:0, crossingPeaks:0, samples:0}, course: course.id, target_ticks: target, max_input_ticks: limit },
       existing: previous.map(tape => ({ name: 'g001.json', key: tape.join('') })),
     });
     const { kind, tick, x } = predicted;
@@ -107,7 +107,7 @@ test('independent interval oracle agrees on 1800 generated course and tape judge
 
 const trial = { id: 'g033', title: '0', course: 'terminus', tape: [[0, 4]] };
 const flat = { id: trial.course, finish: 8, spans: [] };
-const exact = { course: trial.course, target_ticks: 4, max_input_ticks: 4 };
+const exact = { quality: {flights:0, peaks:0, widths:0, crossingPeaks:0, samples:0}, course: trial.course, target_ticks: 4, max_input_ticks: 4 };
 const inspect = data => parseRun(JSON.stringify(data), data.id);
 
 test('legal slot, title, key escape, whitespace and byte endpoints survive the complete judge', () => {
@@ -122,7 +122,7 @@ test('legal slot, title, key escape, whitespace and byte endpoints survive the c
       }
     }
   }
-  for (const id of ['g000', 'g034', 'g33']) assert.equal(inspect({ ...trial, id }).ok, false);
+  for (const id of ['g000', 'g035', 'g33']) assert.equal(inspect({ ...trial, id }).ok, false);
   for (const title of ['', '-start', 'ends ', 'W'.repeat(61), 'a_', 'é']) {
     assert.equal(inspect({ ...trial, title }).ok, false, title);
   }
@@ -169,7 +169,7 @@ test('the four constant controls cannot finish any published course', () => {
       const expected = judge(course, Array(ticks).fill(mask), ticks, ticks);
       assert.equal(expected.kind, 'crash', courseId + '/' + mask);
       const result = checkRun(JSON.stringify({ ...trial, course: courseId, tape: [[mask, ticks]] }), {
-        itemId: trial.id, course, spec: { course: courseId, target_ticks: ticks, max_input_ticks: ticks },
+        itemId: trial.id, course, spec: { quality: {flights:0, peaks:0, widths:0, crossingPeaks:0, samples:0}, course: courseId, target_ticks: ticks, max_input_ticks: ticks },
       });
       assert.match(result.reason, /crashed/);
     }

@@ -1,15 +1,39 @@
 {
   "item_id": "g001",
   "title": "Switchyard opening run",
-  "brief": "Carry sprint through most of the route. Shorten your airtime by releasing jump.\n\nRecord your own input tape for Switchyard and finish in 216 ticks or fewer. Use docs/FORMAT.md to write one file at runs/g001.json. Check it with node tools/desk-check/local.mjs runs/g001.json, then open a pull request titled g001.",
-  "acceptance": "One valid runs/g001.json for switchyard with decoded inputs distinct from every merged run, first finish at or before tick 216, and within 240 input ticks, 360 tape pairs and 4096 bytes. The local check must print ACCEPTED.",
-  "points": 20,
+  "brief": "Trace the original sprint into the first low barrier. Its compact opening hop gives later Switchyard ghosts a common starting point. Finish Switchyard by tick 216 and stop on the first finish. Land at least 6 jumps with 3 distinct apex heights and 3 distinct horizontal widths. Use 3 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 240 decoded ticks, 360 input pairs and 4,096 bytes. Check runs/g001.json with the local checker.",
+  "acceptance": "starter · Finish Switchyard by tick 216 and stop on the first finish. Land at least 6 jumps with 3 distinct apex heights and 3 distinct horizontal widths. Use 3 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 240 decoded ticks, 360 input pairs and 4,096 bytes. Decoded inputs must be unique. The local check must print ACCEPTED.",
+  "points": 1,
+  "detail": {
+    "summary": "Trace the original sprint into the first low barrier. Its compact opening hop gives later Switchyard ghosts a common starting point.",
+    "tier": "starter",
+    "effort": {
+      "minutes": 6,
+      "model": "light",
+      "why": "Trace two approaches and tune the releases with time to coast."
+    },
+    "preview": "thumbs/slot-g001.svg",
+    "needs": [
+      "Finish Switchyard by tick 216 and stop on the first finish.",
+      "Land at least 6 jumps with 3 distinct apex heights and 3 distinct horizontal widths.",
+      "Use 3 apex heights on landed jumps crossing the center of a pit or barrier.",
+      "Differ in height by 4 units at 24 of 128 course positions against every other replay.",
+      "Use at most 240 decoded ticks, 360 input pairs and 4,096 bytes."
+    ]
+  },
   "slot_path": "runs/g001.json",
   "check_kind": "auto",
   "depends_on": [],
   "spec": {
     "course": "switchyard",
     "target_ticks": 216,
-    "max_input_ticks": 240
+    "max_input_ticks": 240,
+    "quality": {
+      "flights": 6,
+      "peaks": 3,
+      "widths": 3,
+      "crossingPeaks": 3,
+      "samples": 24
+    }
   }
 }

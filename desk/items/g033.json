@@ -1,15 +1,39 @@
 {
   "item_id": "g033",
   "title": "Last Terminus Gold lane 4",
-  "brief": "Match the fastest pace found by the route search. Plan each jump and landing.\n\nRecord your own input tape for Last Terminus and finish in 252 ticks or fewer. Use docs/FORMAT.md to write one file at runs/g033.json. Check it with node tools/desk-check/local.mjs runs/g033.json, then open a pull request titled g033.",
-  "acceptance": "One valid runs/g033.json for terminus with decoded inputs distinct from every merged run, first finish at or before tick 252, and within 276 input ticks, 360 tape pairs and 4096 bytes. The local check must print ACCEPTED.",
-  "points": 30,
+  "brief": "Lead a record-pace ghost over the final terminal barrier. Work backward from this last takeoff to find a distinct route through the preceding roof and gap. Finish Last Terminus by tick 252 and stop on the first finish. Land at least 10 jumps with 6 distinct apex heights and 4 distinct horizontal widths. Use 5 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 276 decoded ticks, 360 input pairs and 4,096 bytes. Check runs/g033.json with the local checker.",
+  "acceptance": "showcase · Finish Last Terminus by tick 252 and stop on the first finish. Land at least 10 jumps with 6 distinct apex heights and 4 distinct horizontal widths. Use 5 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 276 decoded ticks, 360 input pairs and 4,096 bytes. Decoded inputs must be unique. The local check must print ACCEPTED.",
+  "points": 6,
+  "detail": {
+    "summary": "Lead a record-pace ghost over the final terminal barrier. Work backward from this last takeoff to find a distinct route through the preceding roof and gap.",
+    "tier": "showcase",
+    "effort": {
+      "minutes": 20,
+      "model": "heavy",
+      "why": "Search full-speed takeoff and release windows until the arc variety and separation both hold."
+    },
+    "preview": "thumbs/slot-g033.svg",
+    "needs": [
+      "Finish Last Terminus by tick 252 and stop on the first finish.",
+      "Land at least 10 jumps with 6 distinct apex heights and 4 distinct horizontal widths.",
+      "Use 5 apex heights on landed jumps crossing the center of a pit or barrier.",
+      "Differ in height by 4 units at 24 of 128 course positions against every other replay.",
+      "Use at most 276 decoded ticks, 360 input pairs and 4,096 bytes."
+    ]
+  },
   "slot_path": "runs/g033.json",
   "check_kind": "auto",
   "depends_on": [],
   "spec": {
     "course": "terminus",
     "target_ticks": 252,
-    "max_input_ticks": 276
+    "max_input_ticks": 276,
+    "quality": {
+      "flights": 10,
+      "peaks": 6,
+      "widths": 4,
+      "crossingPeaks": 5,
+      "samples": 24
+    }
   }
 }

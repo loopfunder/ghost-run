@@ -97,3 +97,15 @@ kbd{font:600 .8em var(--mono)}
   .run-list{grid-template-columns:1fr}.course-notes{grid-template-columns:1fr;gap:5px}.join,.page-footer{align-items:start;flex-direction:column}.join{padding:20px}.board-header,.board-footer{padding:12px}.board-footer #race-status{order:3;flex-basis:100%}.section-title,.league-heading{gap:8px}.course{gap:4px;padding:8px;font-size:.78rem}.courses{gap:4px}.stamp{font-size:.6rem}.brand{gap:6px}.featured{margin-top:14px}.masthead-inner{min-height:50px}
 }
 @media(max-width:440px){.courses{display:grid;grid-template-columns:repeat(3,1fr)}.course{flex-direction:column;align-items:start;gap:0;padding:6px 7px;font-size:.75rem}.course span{font-size:.62rem}.featured{gap:8px}.featured svg{width:36%}}
+.trace-plate{width:100%;height:auto;display:block;grid-column:1/-1}
+.run-list a .tape-strip{grid-column:1/-1}
+.lane-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.lane-grid article,.record{background:var(--card);border:1px solid var(--rule);padding:18px}
+.lane-grid article{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.lane-grid small,.lane-grid strong,.record dt{font:600 .78rem var(--mono);color:var(--soft)}
+.lane-grid details,.record details{width:100%;border-top:1px solid var(--rule);padding-top:10px}
+.lane-grid ul{padding-left:1.2rem}.lane-grid li{margin:.4em 0}
+.lane-grid summary,.record summary{cursor:pointer}.lane-grid a{margin-top:auto}
+.record{margin:16px 0;overflow-wrap:anywhere}.record dl{display:flex;flex-wrap:wrap;gap:16px 40px;margin:16px 0}
+.record dd{margin:3px 0;font:600 1.3rem var(--mono)}.record details{margin-top:12px}
+.record table{width:100%;margin-top:12px;text-align:left;font-variant-numeric:tabular-nums}.record th,.record td{border-bottom:1px solid var(--rule);padding:.3em}

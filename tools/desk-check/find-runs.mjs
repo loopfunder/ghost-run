@@ -1,10 +1,10 @@
 // Offline witness search. Every running state advances by at least two units,
 // so the state graph is acyclic and the remaining minimum is an exact DP.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileCourse, startRun, step } from '../../src/engine.js';
-import { loadCourse, tapeKey } from './run.mjs';
+import { loadCourse, loadExistingKeys, referenceRun, checkRun } from './run.mjs';
 import { COURSE_IDS, makeItems } from './make-items.mjs';
 
 const MASKS = [0, 1, 2, 3];
@@ -79,43 +79,35 @@ function calibrate() {
   return courses;
 }
 
-const SEED_TITLES = ['Night Dispatch', 'Rainline Express', 'Last Train Home'];
-
+// Write offline studies only. The accepted catalogue is always a comparison
+// source, including when a contributor has filled a lane since the last run.
 function main() {
   const courses = calibrate();
   if (!process.argv.includes('--write')) return;
-
-  const items = makeItems();
-  const used = new Set();
-  const bronzeCourses = new Set();
-  mkdirSync('witnesses', { recursive: true });
-  for (const item of items) {
-    const seed = Number(item.item_id.slice(1)) <= 3;
-    const { course, target_ticks: target } = item.spec;
-    const { full, plan } = courses.get(course);
-    if (item.points === 10 && plan.best + 12 !== target) throw new Error(`${course}: bronze must give the planned drive 12 ticks of slack`);
-    if (item.points === 20 && Math.floor((plan.best + full.best) / 2) !== target) throw new Error(`${course}: silver must split bronze drive and gold pace`);
-    if (item.points === 30 && full.best !== target) throw new Error(`${course}: gold must match the verified fastest pace`);
-    const showPlan = item.points === 10 && !bronzeCourses.has(course);
-    if (showPlan) bronzeCourses.add(course);
-    let data;
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const variant = Number(item.item_id.slice(1)) + attempt * 131;
-      const buttons = seed ? full.sample(full.best)
-        : showPlan ? plan.sample(plan.best, attempt === 0 ? null : variant)
-        : full.sample(target, variant);
-      if (!buttons) throw new Error(`${item.item_id}: target ${target} is unreachable`);
-      const tape = encode(buttons);
-      const key = tapeKey(tape);
-      if (used.has(key)) continue;
-      used.add(key);
-      data = { id: item.item_id, title: seed ? SEED_TITLES[Number(item.item_id.slice(1)) - 1] : `Pace trial ${item.item_id}`, course, tape };
+  const existing = loadExistingKeys('runs');
+  mkdirSync('witnesses', {recursive:true});
+  for (const item of makeItems()) {
+    const id = item.item_id;
+    if (['g001','g002','g003','g034'].includes(id) || existsSync(item.slot_path)) continue;
+    const { course, target_ticks } = item.spec;
+    const raw = loadCourse(course);
+    const { full } = courses.get(course);
+    let accepted = false;
+    for (let attempt = 0; attempt < 1500; attempt++) {
+      const variant = Number(id.slice(1)) * 107 + attempt * 197;
+      const limit = target_ticks - attempt % Math.max(1, target_ticks - full.best);
+      const tape = encode(full.sample(limit, variant));
+      const data = {id, title: 'Pace trial '+id, course, tape};
+      const text = JSON.stringify(data);
+      const result = checkRun(text, {itemId:id, spec:item.spec, course:raw, existing});
+      if (!result.ok) continue;
+      existing.push(referenceRun(data, raw));
+      writeFileSync('witnesses/'+id+'.json', text+'\n');
+      console.log(id+' passed on attempt '+(attempt+1));
+      accepted = true;
       break;
     }
-    if (!data) throw new Error(`${item.item_id}: could not find a distinct tape`);
-    const folder = seed ? 'runs' : 'witnesses';
-    const body = `{\n  "id": ${JSON.stringify(data.id)},\n  "title": ${JSON.stringify(data.title)},\n  "course": ${JSON.stringify(data.course)},\n  "tape": [\n    ${data.tape.map((pair) => JSON.stringify(pair)).join(',\n    ')}\n  ]\n}\n`;
-    writeFileSync(`${folder}/${data.id}.json`, body);
+    if (!accepted) throw Error(id+' exceeded the 1500-trial search budget');
   }
 }
 

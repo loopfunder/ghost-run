@@ -5,10 +5,10 @@
   "licence": "Apache-2.0 (code), CC-BY-4.0 (runs and courses)",
   "slots": [
     {
-      "pattern": "^runs/(?<item>g(?:00[1-9]|0[12][0-9]|03[0-3]))\\.json$",
+      "pattern": "^runs/(?<item>g(?:00[1-9]|0[12][0-9]|03[0-4]))\\.json$",
       "item_id": "{item}",
       "max_bytes": 4096,
-      "description": "One run at runs/g001.json through runs/g033.json. See docs/FORMAT.md."
+      "description": "One run at runs/g001.json through runs/g034.json. See docs/FORMAT.md."
     }
   ],
   "protected": [

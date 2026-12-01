@@ -4,8 +4,11 @@
 import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { flightStudy, differingSamples } from '../../src/flight.js';
+import { ghostFrames } from '../../src/race.js';
 import { parseArgs } from 'node:util';
-import { compileCourse, decodeTape, startRun, step } from '../../src/engine.js';
+import { compileCourse } from '../../src/engine.js';
 import { decodeUtf8, finish, readPrefix, safeText, summary } from './lib/common.mjs';
 import { parseStrictJson } from './lib/strict-json.mjs';
 
@@ -14,9 +17,9 @@ const MAX_BYTES = 4096;
 const MAX_SEGMENTS = 360;
 const MAX_TICKS = 900;
 const RUN_FIELDS = ['id', 'title', 'course', 'tape'];
-const SPEC_FIELDS = ['course', 'target_ticks', 'max_input_ticks'];
+const SPEC_FIELDS = ['course', 'target_ticks', 'max_input_ticks', 'quality'];
 const COURSE_ID = /^[a-z][a-z0-9-]{0,31}$/;
-export const SLOT_IDS = Object.freeze(Array.from({ length: 33 }, (_, i) => `g${String(i + 1).padStart(3, '0')}`));
+export const SLOT_IDS = Object.freeze(Array.from({ length: 34 }, (_, i) => `g${String(i + 1).padStart(3, '0')}`));
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const hasExactFields = (value, fields) => isRecord(value) && Object.keys(value).length === fields.length
   && fields.every((field) => Object.hasOwn(value, field));
@@ -32,11 +35,14 @@ export function validateSpec(spec) {
     || !isBoundedInteger(spec.target_ticks, 1, spec.max_input_ticks)) {
     return `base item spec must have 1 <= target_ticks <= max_input_ticks <= ${MAX_TICKS}`;
   }
+  const q = spec.quality;
+  if (!hasExactFields(q, ['flights', 'peaks', 'widths', 'crossingPeaks', 'samples']) ||
+      !Object.values(q).every(n => isBoundedInteger(n, 0, 128))) return 'base item spec needs bounded flight quality limits';
   return null;
 }
 
 export function loadSpec(dir, itemId) {
-  if (!SLOT_IDS.includes(itemId)) throw new Error('item id must be g001 through g033');
+  if (!SLOT_IDS.includes(itemId)) throw new Error('item id must be g001 through g034');
   let item;
   try {
     item = JSON.parse(readFileSync(join(dir, `${itemId}.json`), 'utf8'));
@@ -124,11 +130,8 @@ export function checkRun(input, { itemId, spec, course, existing = [] }) {
     return rejected(`invalid base course: ${error.message}`);
   }
 
-  let state = startRun();
-  for (const mask of decodeTape(data.tape)) {
-    state = step(runtime, state, mask);
-    if (state.status !== 'running') break;
-  }
+  const frames = ghostFrames(runtime, data.tape);
+  const state = frames.at(-1);
   if (state.status === 'crashed') return rejected(`run crashed on tick ${state.tick} at x=${state.x}; adjust your jump or sprint timing`);
   if (state.status !== 'finished') return rejected(`tape ends before the goal (tick ${ticks}, x=${state.x} of ${runtime.finish})`);
   if (state.tick !== ticks) return rejected(`tape ends on tick ${ticks}; it must end at the first finish on tick ${state.tick}`);
@@ -138,12 +141,35 @@ export function checkRun(input, { itemId, spec, course, existing = [] }) {
   const key = tapeKey(data.tape);
   const duplicate = existing.find((entry) => entry.key === key);
   if (duplicate) return rejected(`runs/${duplicate.name} has the same decoded inputs; submit your own run`, stats);
+  const study = flightStudy(frames, runtime.finish, runtime.spans);
+  for (const [metric, label] of [['flights','completed jumps'], ['peaks','distinct apex heights'], ['widths','distinct jump widths'], ['crossingPeaks','apex heights over pits or barriers']]) {
+    const needed = spec.quality[metric];
+    if (study[metric] < needed) return rejected(`${study[metric]} ${label}, this lane needs at least ${needed} (add ${needed - study[metric]})`, stats);
+  }
+  for (const peer of existing) {
+    if (!spec.quality.samples) break;
+    const different = differingSamples(study.heights, peer.heights);
+    if (different < spec.quality.samples) return rejected(`flight path differs from runs/${peer.name} at ${different}/128 samples; need ${spec.quality.samples} (change ${spec.quality.samples - different} more)`, stats);
+  }
   return { ok: true, stats };
 }
 
 // Read at most one byte beyond the cap, even on the standalone path.
 export function readRunFile(path) {
   return readPrefix(path, MAX_BYTES + 1);
+}
+
+export function referenceRun(data, course = loadCourse(data.course)) {
+  const frames = ghostFrames(compileCourse(course), data.tape);
+  return { name: data.id + '.json', key: tapeKey(data.tape), heights: flightStudy(frames, course.finish).heights };
+}
+
+// The publication caller alone requests historical revalidation. Keep replay,
+// exact-copy, input and finish checks active for those original bytes.
+export function publishedSpec(spec, input, id, deskDir) {
+  const archive = JSON.parse(readFileSync(join(deskDir, 'legacy.json'), 'utf8'));
+  if (archive[id] !== createHash('sha256').update(input).digest('hex')) return spec;
+  return { ...spec, quality: { flights:0, peaks:0, widths:0, crossingPeaks:0, samples:0 } };
 }
 
 export function loadExistingKeys(dir, { skipName } = {}) {
@@ -161,13 +187,14 @@ export function loadExistingKeys(dir, { skipName } = {}) {
     }
     const parsed = parseRun(bytes, id);
     if (!parsed.ok) throw new Error(`invalid base run runs/${name}: ${parsed.reason}`);
-    existing.push({ name, key: tapeKey(parsed.data.tape) });
+    existing.push(referenceRun(parsed.data));
   }
   return existing;
 }
 
-export function judgeFile(input, { itemId, specsDir, existingDir, skipName } = {}) {
-  const spec = loadSpec(specsDir, itemId);
+export function judgeFile(input, { itemId, specsDir, existingDir, skipName, publication = false } = {}) {
+  let spec = loadSpec(specsDir, itemId);
+  if (publication) spec = publishedSpec(spec, input, itemId, dirname(specsDir));
   const course = loadCourse(spec.course);
   const existing = loadExistingKeys(existingDir, { skipName });
   return checkRun(input, { itemId, spec, course, existing });

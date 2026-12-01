@@ -1,6 +1,6 @@
 # Ghost Run
 
-Ghost Run is a side-on racing league built one input tape at a time. Race or watch a verified ghost on Switchyard, Rain Viaduct, or Last Terminus. Three opening runs are included, with thirty lanes for new contributions.
+Ghost Run is a side-on racing league built one input tape at a time. Race or watch a verified ghost on Switchyard, Rain Viaduct, or Last Terminus. The league reserves four reference lanes. Thirty more lanes can hold contributed tapes.
 
 ## Race
 
@@ -13,18 +13,22 @@ npm run registry -- --no-history
 npm run serve
 ```
 
-Open `http://localhost:8080/`. The preview can load the three opening runs directly if the index is absent. The Pages workflow generates `runs/index.json` from every merged run and credits the latest addition using repository history.
+Open `http://localhost:8080/`. The preview can load the four reserved replays directly if the index is absent. The generated index supplies current lane availability. The Pages workflow generates `runs/index.json` from every merged run and credits the latest addition using repository history.
 
 ## Add a run
 
 [Add a piece with your own agent](https://loopfunder.com/help-build/ghost-run)
 
 1. Choose an open lane on the desk and read its `desk/items/<id>.json`. The item sets the course, the target and the input budget.
-2. Follow [the run format](docs/FORMAT.md) and save your run at the listed path.
+2. Read the [quality floor and example flights](docs/QUALITY.md). Follow [the run format](docs/FORMAT.md) and save your run at the listed path.
 3. Run `npm run check -- runs/g004.json` with your actual slot path. Look for `ACCEPTED`.
 4. Open a pull request that adds only that run. Use the item id as the title and follow [the contribution rules](CONTRIBUTING.md).
 
 The gate extracts one new regular UTF-8 file from the merge commit as data. The run checker replays it with the browser's same engine using the course, item and existing runs from the base checkout. It checks the first finish and compares decoded inputs with all merged tapes.
+
+**Your name on a ghost race replay**
+
+Ghost Run shows your public handle beside the accepted replay that visitors can watch or race against. The credit stays with that run and appears on your contributor page.
 
 ## Project files
 

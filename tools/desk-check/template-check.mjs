@@ -2,10 +2,10 @@
 import { join, basename } from 'node:path';
 import { judgeFile, resultVerdict } from './run.mjs';
 
-export async function runTemplateCheck({ text, itemId, path, root }) {
+export async function runTemplateCheck({ text, itemId, path, root, publication = false }) {
   try {
     const verdict = judgeFile(text, {
-      itemId,
+      itemId, publication,
       specsDir: join(root, 'desk', 'items'),
       existingDir: join(root, 'runs'),
       skipName: basename(path),

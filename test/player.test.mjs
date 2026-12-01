@@ -41,7 +41,7 @@ test('site exposes an accessible course description, race status and native keyb
   assert.match(html, /<button[^>]+id="watch"/);
   assert.match(html, /<button[^>]+id="sprint"/);
   assert.match(html, /<button[^>]+id="jump"/);
-  assert.match(html, /href="https:\/\/loopfunder\.com\/help-build\/ghost-run">Add a piece with your own agent</);
+  assert.match(html, /href="https:\/\/loopfunder\.com\/help-build\/ghost-run">Add this piece with your own agent</);
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     if (url.startsWith('https://loopfunder.com/')) continue;
     assert.ok(!/^(?:\/|https?:|\/\/)/.test(url), url);

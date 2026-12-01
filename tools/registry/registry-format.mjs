@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { makeThumbs } from '../make-thumbs.mjs';
 import { credit, addedCredit } from './history.mjs';
 import { loadProject } from '../desk-check/lib/common.mjs';
 // Builds runs/index.json for Pages. The latest adding commit supplies the
@@ -6,7 +7,7 @@ import { loadProject } from '../desk-check/lib/common.mjs';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkRun, loadCourse, loadSpec, readRunFile, SLOT_IDS, tapeKey } from '../desk-check/run.mjs';
+import { checkRun, loadCourse, loadSpec, readRunFile, SLOT_IDS, publishedSpec, referenceRun } from '../desk-check/run.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export { handleFrom, parseLog } from './history.mjs';
@@ -22,12 +23,13 @@ export function buildRunsIndex(entries) {
   for (const entry of [...entries].sort((a, b) => a.file.localeCompare(b.file))) {
     const id = entry.file.replace(/\.json$/, '');
     try {
-      const spec = loadSpec(join(ROOT, 'desk', 'items'), id);
+      let spec = loadSpec(join(ROOT, 'desk', 'items'), id);
+      spec = publishedSpec(spec, entry.text, id, join(ROOT, 'desk'));
       if (!courses.has(spec.course)) courses.set(spec.course, loadCourse(spec.course));
       const replay = checkRun(entry.text, { itemId: id, spec, course: courses.get(spec.course), existing });
       if (!replay.ok) throw new Error(replay.reason);
       const { title, course, tape } = JSON.parse(Buffer.isBuffer(entry.text) ? entry.text.toString('utf8') : entry.text);
-      existing.push({ name: entry.file, key: tapeKey(tape) });
+      existing.push(referenceRun({id, course, tape}, courses.get(course)));
       runs.push({
         id, title, course, tape,
         author: authorFrom(entry) ?? entry.credit ?? 'unknown',
@@ -39,7 +41,13 @@ export function buildRunsIndex(entries) {
       skipped.push({ file: entry.file, reason: error.message });
     }
   }
-  return { index: { version: 1, runs }, skipped };
+  const filled = new Set(runs.map(run => run.id));
+  const kit = JSON.parse(readFileSync(join(ROOT,'desk/kit.json'),'utf8'));
+  const open = SLOT_IDS.filter(id => !filled.has(id) && !kit.seedIds.includes(id)).map(id => {
+    const { title, detail } = JSON.parse(readFileSync(join(ROOT,'desk/items',id+'.json'),'utf8'));
+    return {id, title, detail};
+  });
+  return { index: { version: 1, runs, open }, skipped };
 }
 
 export function addedBy(file, cwd = ROOT) {
@@ -58,7 +66,7 @@ export function main() {
       if (error.code === 'ENOENT') continue;
       throw error;
     }
-    const author = flags.has('--no-history') ? { credit: Number(id.slice(1)) <= 3 ? 'Loopfunder' : 'unknown' } : addedBy(file);
+    const author = flags.has('--no-history') ? { credit: ['g001','g002','g003','g034'].includes(id) ? 'Loopfunder' : 'unknown' } : addedBy(file);
     entries.push({ file, text, ...author });
   }
   const { index, skipped } = buildRunsIndex(entries);
@@ -68,6 +76,7 @@ export function main() {
     return;
   }
 
+  makeThumbs({check:flags.has('--check')});
   const target = join(ROOT, 'runs', 'index.json');
   const body = `${JSON.stringify(index, null, 2)}\n`;
   if (flags.has('--check')) {

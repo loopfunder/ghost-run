@@ -38,7 +38,7 @@ test('run registry credits authors, sorts by slot, and replays every finish', ()
     JSON.parse(readFileSync(new URL(`../runs/${id}.json`, import.meta.url), 'utf8')));
   const entries = [
     { file: 'g002.json', text: JSON.stringify(seeds[1]), email: BOB, name: 'Bob' },
-    { file: 'g001.json', text: JSON.stringify(seeds[0]), email: DESK, message: 'Builder: ~carol' },
+    { file: 'g001.json', text: readFileSync(new URL('../runs/g001.json', import.meta.url)), email: DESK, message: 'Builder: ~carol' },
     { file: 'g003.json', text: '{broken' },
   ];
   const { index, skipped } = buildRunsIndex(entries);
@@ -99,7 +99,7 @@ test('real git: a run never removed keeps its only adder, and a missing file giv
 test('the registry flags duplicate decoded inputs across merged lanes before publication', () => {
   const seed = JSON.parse(readFileSync(new URL('../runs/g001.json', import.meta.url)));
   const entries = ['g001', 'g004'].map(id => ({
-    file: id + '.json', text: JSON.stringify({ ...seed, id }),
+    file: id + '.json', text: id === 'g001' ? readFileSync(new URL('../runs/g001.json', import.meta.url)) : JSON.stringify({ ...seed, id }),
   }));
   const { index, skipped } = buildRunsIndex(entries);
   assert.deepEqual(index.runs.map(run => run.id), ['g001']);

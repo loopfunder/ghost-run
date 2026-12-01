@@ -1,15 +1,39 @@
 {
   "item_id": "g024",
   "title": "Switchyard Gold lane 1",
-  "brief": "Match the fastest pace found by the route search. Plan each jump and landing.\n\nRecord your own input tape for Switchyard and finish in 180 ticks or fewer. Use docs/FORMAT.md to write one file at runs/g024.json. Check it with node tools/desk-check/local.mjs runs/g024.json, then open a pull request titled g024.",
-  "acceptance": "One valid runs/g024.json for switchyard with decoded inputs distinct from every merged run, first finish at or before tick 180, and within 204 input ticks, 360 tape pairs and 4096 bytes. The local check must print ACCEPTED.",
-  "points": 30,
+  "brief": "Hold full pace across the first Switchyard pit. Vary the jump releases elsewhere to make a recognizable racing line at the course record. Finish Switchyard by tick 180 and stop on the first finish. Land at least 10 jumps with 6 distinct apex heights and 4 distinct horizontal widths. Use 5 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 204 decoded ticks, 360 input pairs and 4,096 bytes. Check runs/g024.json with the local checker.",
+  "acceptance": "showcase · Finish Switchyard by tick 180 and stop on the first finish. Land at least 10 jumps with 6 distinct apex heights and 4 distinct horizontal widths. Use 5 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 204 decoded ticks, 360 input pairs and 4,096 bytes. Decoded inputs must be unique. The local check must print ACCEPTED.",
+  "points": 6,
+  "detail": {
+    "summary": "Hold full pace across the first Switchyard pit. Vary the jump releases elsewhere to make a recognizable racing line at the course record.",
+    "tier": "showcase",
+    "effort": {
+      "minutes": 20,
+      "model": "heavy",
+      "why": "Search full-speed takeoff and release windows until the arc variety and separation both hold."
+    },
+    "preview": "thumbs/slot-g024.svg",
+    "needs": [
+      "Finish Switchyard by tick 180 and stop on the first finish.",
+      "Land at least 10 jumps with 6 distinct apex heights and 4 distinct horizontal widths.",
+      "Use 5 apex heights on landed jumps crossing the center of a pit or barrier.",
+      "Differ in height by 4 units at 24 of 128 course positions against every other replay.",
+      "Use at most 204 decoded ticks, 360 input pairs and 4,096 bytes."
+    ]
+  },
   "slot_path": "runs/g024.json",
   "check_kind": "auto",
   "depends_on": [],
   "spec": {
     "course": "switchyard",
     "target_ticks": 180,
-    "max_input_ticks": 204
+    "max_input_ticks": 204,
+    "quality": {
+      "flights": 10,
+      "peaks": 6,
+      "widths": 4,
+      "crossingPeaks": 5,
+      "samples": 24
+    }
   }
 }

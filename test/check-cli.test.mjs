@@ -41,9 +41,10 @@ test('gated run and final verdict rely on fixed base course, item and copy paths
     return run;
   }
   try {
-    const good = stage(copy(duplicate));
+    const witness = JSON.parse(readFileSync(join(root,'test/fixtures/flights/g006.json')));
+    const good = stage(copy({...witness,id:'g004'}));
     assert.equal(good.status, 0, good.stdout);
-    assert.match(good.stdout, /^ACCEPTED: g004 \(switchyard, 180 ticks, target \d+, \d+ pairs\)/);
+    assert.match(good.stdout, /^ACCEPTED: g004 \(switchyard, 241 ticks, target \d+, \d+ pairs\)/);
     writeFileSync(join(base, 'g001.json'), bytes);
     const copied = stage(copy(duplicate));
     assert.equal(copied.status, 1);
@@ -67,7 +68,7 @@ test('gated run and final verdict rely on fixed base course, item and copy paths
 function copyChecker(scratch) {
   mkdirSync(join(scratch, 'runs'));
   for (const path of ['package.json', 'src/engine.js', 'tools/desk-check/run.mjs',
-    'tools/desk-check/local.mjs', 'tools/desk-check/template-check.mjs',
+    'src/flight.js','src/race.js', 'tools/desk-check/local.mjs', 'tools/desk-check/template-check.mjs',
     'tools/desk-check/lib/strict-json.mjs', 'tools/desk-check/lib/common.mjs',
     'courses/switchyard.json', 'desk/project.json', 'desk/items/g001.json']) {
     mkdirSync(dirname(join(scratch, path)), { recursive: true });
@@ -83,7 +84,8 @@ test('local slot CLI enforces regular data-file mode and a bounded byte read', (
     const check = () => spawnSync(process.execPath, ['tools/desk-check/local.mjs', 'runs/g001.json'], {
       cwd: scratch, encoding: 'utf8', timeout: 20_000,
     });
-    writeFileSync(slot, bytes, { mode: 0o644 });
+    const trial = JSON.parse(readFileSync(join(root,'runs/g034.json')));
+    writeFileSync(slot, copy({...trial,id:'g001'}), { mode: 0o644 });
     assert.equal(check().status, 0);
     chmodSync(slot, 0o755);
     const mode = check();
@@ -114,7 +116,7 @@ test('a full-size replay against 32 full-size base tapes completes within 20 sec
     spans: Array.from({ length: 64 }, (_, i) => [2 + 3 * i, 3 + 3 * i, 'beam', 28]),
   };
   writeFileSync(join(scratch, 'courses/switchyard.json'), JSON.stringify(course));
-  const spec = { course: course.id, target_ticks: 900, max_input_ticks: 900 };
+  const spec = { quality: {flights:0, peaks:0, widths:0, crossingPeaks:0, samples:0}, course: course.id, target_ticks: 900, max_input_ticks: 900 };
   writeFileSync(join(scratch, 'desk/items/g033.json'), JSON.stringify({
     item_id: 'g033', slot_path: 'runs/g033.json', spec,
   }));
@@ -147,7 +149,7 @@ test('the checker compares decoded buttons across courses in the base catalog', 
     writeFileSync(join(scratch, 'courses', course + '.json'), JSON.stringify({ id: course, finish: 16, spans: [] }));
     writeFileSync(join(scratch, 'desk/items', id + '.json'), JSON.stringify({
       item_id: id, slot_path: 'runs/' + id + '.json',
-      spec: { course, target_ticks: 4, max_input_ticks: 4 },
+      spec: { quality: {flights:0, peaks:0, widths:0, crossingPeaks:0, samples:0}, course, target_ticks: 4, max_input_ticks: 4 },
     }));
     writeFileSync(join(scratch, 'runs', id + '.json'), JSON.stringify({
       id, course, title: id, tape: id === 'g001' ? [[1, 4]] : [[1, 2], [1, 2]],

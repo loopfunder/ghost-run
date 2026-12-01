@@ -6,7 +6,7 @@ import * as checker from '../tools/desk-check/run.mjs';
 
 const flat = { id: 'test', finish: 16, spans: [] };
 const sample = (tape, fields = {}) => ({ id: 'g004', title: 'Test Run', course: 'test', tape, ...fields });
-const spec = { course: 'test', target_ticks: 8, max_input_ticks: 12 };
+const spec = { quality: {flights:0, peaks:0, widths:0, crossingPeaks:0, samples:0}, course: 'test', target_ticks: 8, max_input_ticks: 12 };
 const judge = (data, { course = flat, limits = spec, existing = [] } = {}) => {
   assert.equal(typeof checker.checkRun, 'function', 'the replay checker must exist');
   const bytes = typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data);

@@ -1,9 +1,10 @@
+import { plate, renderLanes, renderRecord } from './catalogue.js';
 import { compileCourse, JUMP, SPRINT, startRun, step, TICKS_PER_SECOND } from './engine.js';
 import { frameAt, ghostFrames, heldMask, seconds, selectionFor } from './race.js';
 import { drawCourse } from './view.js';
 
 const courseIds = ['switchyard', 'viaduct', 'terminus'];
-const seedIds = ['g001', 'g002', 'g003'];
+const seedIds = ['g003', 'g002', 'g034', 'g001'];
 const keyBits = new Map([['ArrowRight', SPRINT], ['KeyD', SPRINT], ['Space', JUMP], ['ArrowUp', JUMP], ['KeyW', JUMP]]);
 const tickMs = 1000 / TICKS_PER_SECOND;
 const el = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ async function loadRuns(courses) {
   try {
     const index = await fetchJson('./runs/index.json');
     if (index.version !== 1 || !Array.isArray(index.runs)) throw new Error('Invalid run registry');
-    return { runs: index.runs, preview: false };
+    return { runs: index.runs, open: index.open, preview: false };
   } catch {
     const candidates = await Promise.allSettled(seedIds.map((id) => fetchJson(`./runs/${id}.json`)));
     const runs = candidates.flatMap((candidate) => {
@@ -36,7 +37,7 @@ async function loadRuns(courses) {
       if (finish.status !== 'finished') return [];
       return [{ ...data, author: 'Loopfunder', ticks: finish.tick }];
     });
-    return { runs, preview: true };
+    return { runs, open: undefined, preview: true };
   }
 }
 
@@ -111,7 +112,9 @@ async function copyRun(link, button, run) {
 
 async function main() {
   const courses = await Promise.all(courseIds.map(async (id) => compileCourse(await fetchJson(`./courses/${id}.json`))));
-  const { runs, preview } = await loadRuns(courses);
+  const { runs, open, preview } = await loadRuns(courses);
+  if (open?.length) renderLanes(el('lane-grid'),open);
+  el('lane-count').textContent = open ? open.length + ' open' : 'Availability on the desk';
   let course, selected, ghost;
   let player = startRun(), tick = 0;
   let phase = 'idle', mode = 'race';
@@ -128,6 +131,7 @@ async function main() {
     const item = document.createElement('li');
     el('run-list').append(item);
     const link = appendLink(item, `#${run.id}`);
+    link.append(plate('./thumbs/'+run.id+'.svg','Flight path on '+run.course));
     addText(link, 'tape-id', `Tape ${run.id.toUpperCase()} / ${courses.find(({ id }) => id === run.course)?.title ?? run.course}`);
     addText(link, 'run-name', run.title);
     addText(link, 'run-meta', `Recorded by ${run.author}`);
@@ -235,7 +239,7 @@ async function main() {
   }
 
   function selectFromHash(moveFocus = false) {
-    const { courseId, runId } = selectionFor(location.hash, courses, runs);
+    const { courseId, runId } = selectionFor(location.hash || (runs.some(r=>r.id==='g003') ? '#g003' : ''), courses, runs);
     const nextCourse = courses.find(({ id }) => id === courseId);
     const nextRun = runs.find(({ id }) => id === runId);
     if (moveFocus) canvas.focus();
@@ -244,6 +248,7 @@ async function main() {
     course = nextCourse;
     selected = nextRun;
     ghost = selected && ghostFrames(course, selected.tape);
+    renderRecord(el('record'), selected, course, ghost);
     phase = 'idle';
     mode = 'race';
     tick = 0;

@@ -1,15 +1,39 @@
 {
   "item_id": "g008",
   "title": "Rain Viaduct Bronze lane 1",
-  "brief": "A warm-up. Sprint across gaps and let go of jump before yellow beams.\n\nRecord your own input tape for Rain Viaduct and finish in 276 ticks or fewer. Use docs/FORMAT.md to write one file at runs/g008.json. Check it with node tools/desk-check/local.mjs runs/g008.json, then open a pull request titled g008.",
-  "acceptance": "One valid runs/g008.json for viaduct with decoded inputs distinct from every merged run, first finish at or before tick 276, and within 300 input ticks, 360 tape pairs and 4096 bytes. The local check must print ACCEPTED.",
-  "points": 10,
+  "brief": "Stretch a jump across the first water span. Bring the ghost back down in time to set up the short barrier that follows. Finish Rain Viaduct by tick 276 and stop on the first finish. Land at least 6 jumps with 3 distinct apex heights and 3 distinct horizontal widths. Use 3 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 300 decoded ticks, 360 input pairs and 4,096 bytes. Check runs/g008.json with the local checker.",
+  "acceptance": "starter · Finish Rain Viaduct by tick 276 and stop on the first finish. Land at least 6 jumps with 3 distinct apex heights and 3 distinct horizontal widths. Use 3 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 300 decoded ticks, 360 input pairs and 4,096 bytes. Decoded inputs must be unique. The local check must print ACCEPTED.",
+  "points": 1,
+  "detail": {
+    "summary": "Stretch a jump across the first water span. Bring the ghost back down in time to set up the short barrier that follows.",
+    "tier": "starter",
+    "effort": {
+      "minutes": 6,
+      "model": "light",
+      "why": "Trace two approaches and tune the releases with time to coast."
+    },
+    "preview": "thumbs/slot-g008.svg",
+    "needs": [
+      "Finish Rain Viaduct by tick 276 and stop on the first finish.",
+      "Land at least 6 jumps with 3 distinct apex heights and 3 distinct horizontal widths.",
+      "Use 3 apex heights on landed jumps crossing the center of a pit or barrier.",
+      "Differ in height by 4 units at 24 of 128 course positions against every other replay.",
+      "Use at most 300 decoded ticks, 360 input pairs and 4,096 bytes."
+    ]
+  },
   "slot_path": "runs/g008.json",
   "check_kind": "auto",
   "depends_on": [],
   "spec": {
     "course": "viaduct",
     "target_ticks": 276,
-    "max_input_ticks": 300
+    "max_input_ticks": 300,
+    "quality": {
+      "flights": 6,
+      "peaks": 3,
+      "widths": 3,
+      "crossingPeaks": 3,
+      "samples": 24
+    }
   }
 }
