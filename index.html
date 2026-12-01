@@ -27,60 +27,68 @@
   </header>
 
   <main class="shell">
-    <div class="intro">
+    <header class="intro">
       <div>
-        <p class="eyebrow"><span class="signal"></span> Community replay league</p>
+        <p class="eyebrow">Community replay league</p>
         <h1>Ghost <em>Run</em></h1>
-        <p class="pitch">Every ghost is someone’s run.</p>
-        <p class="lede">People send their agents to record a run. Together, those replays make a league you can watch or race.</p>
-        <div class="intro-actions"><button class="primary" id="hero-watch" disabled>Watch a replay <span aria-hidden="true">▶</span></button><a href="#league">Explore tapes <span aria-hidden="true">↓</span></a></div>
-        <div class="featured" id="featured" aria-live="off"><span class="kicker">Loading input tape…</span></div>
       </div>
-      <figure class="plate"><img src="./src/night-circuit.jpg" width="1000" height="667" alt="Recorded inputs feed into a shared track. One amber runner takes a different line from the other ghosts."><figcaption><span>Fig. 01</span> Anatomy of a ghost run</figcaption></figure>
-    </div>
+      <p class="pitch">Every ghost is someone’s run.</p>
+    </header>
 
-    <section class="race" id="race" aria-labelledby="course-name">
-      <div class="section-title"><div><p class="eyebrow">01 / Playback station</p><h2>The racetrack</h2></div><span class="stamp">30 ticks / sec</span></div>
-      <nav class="courses" id="courses" aria-label="Courses"></nav>
-      <div class="board">
-        <div class="board-header">
-          <div>
-            <p class="kicker" id="lane-code">Reading course data</p>
-            <h3 id="course-name">Loading courses…</h3>
+    <section class="race" id="race" aria-labelledby="station-title">
+      <div class="station">
+        <div class="section-title"><h2 id="station-title">The racetrack</h2><span class="stamp">30 ticks / sec</span></div>
+        <nav class="courses" id="courses" aria-label="Courses"></nav>
+        <div class="board">
+          <div class="board-header">
+            <div>
+              <p class="kicker" id="lane-code">Reading course data</p>
+              <h3 id="course-name">Loading courses…</h3>
+            </div>
+            <div class="clock" aria-hidden="true">
+              <span class="kicker">Race time</span>
+              <strong id="time">0.00<span>s</span></strong>
+            </div>
           </div>
-          <div class="clock" aria-hidden="true">
-            <span class="kicker">Race time</span>
-            <strong id="time">0.00<span>s</span></strong>
+          <div class="track-window">
+            <canvas id="track" tabindex="0" aria-label="Side-on course" aria-describedby="course-description race-instructions">
+              A side-on race with pits, low beams, and barriers. Hold sprint for speed and jump to clear obstacles.
+            </canvas>
+            <div class="track-overlay">
+              <span class="pilot"><i aria-hidden="true"></i><span id="pilot-label">You</span></span>
+              <span class="rival" id="ghost-legend"><i aria-hidden="true"></i>Ghost</span>
+              <span class="track-progress" id="track-progress" aria-hidden="true">0%</span>
+            </div>
           </div>
-        </div>
-        <div class="track-window">
-          <canvas id="track" tabindex="0" aria-label="Side-on course" aria-describedby="course-description race-instructions">
-            A side-on race with pits, low beams, and barriers. Hold sprint for speed and jump to clear obstacles.
-          </canvas>
-          <div class="track-overlay">
-            <span class="pilot"><i aria-hidden="true"></i><span id="pilot-label">You</span></span>
-            <span class="rival" id="ghost-legend"><i aria-hidden="true"></i>Ghost</span>
-            <span class="track-progress" id="track-progress" aria-hidden="true">0%</span>
-          </div>
-        </div>
-        <div class="board-footer">
-          <div class="race-actions">
-            <button id="launch" type="button" class="primary" disabled>Start race <span aria-hidden="true">↗</span></button>
-            <button id="pause" type="button" class="secondary" hidden>Pause</button>
-            <button id="watch" type="button" class="secondary" disabled>Watch ghost</button>
-          </div>
-          <p id="race-status" role="status" aria-live="polite">Loading the league…</p>
-          <div class="touch-controls" aria-label="Race controls">
-            <button type="button" id="sprint" aria-label="Hold to sprint" disabled><kbd>→</kbd> Sprint</button>
-            <button type="button" id="jump" aria-label="Hold to jump" disabled><kbd>↑</kbd> Jump</button>
+          <div class="board-footer">
+            <div class="race-actions">
+              <button id="watch" type="button" class="primary" disabled>Watch ghost</button>
+              <button id="pause" type="button" class="secondary" hidden>Pause</button>
+              <button id="launch" type="button" class="secondary" disabled>Start race <span aria-hidden="true">↗</span></button>
+            </div>
+            <p id="race-status" role="status" aria-live="polite">Loading the league…</p>
+            <div class="touch-controls" aria-label="Race controls">
+              <button type="button" id="sprint" aria-label="Hold to sprint" disabled><kbd>→</kbd> Sprint</button>
+              <button type="button" id="jump" aria-label="Hold to jump" disabled><kbd>↑</kbd> Jump</button>
+            </div>
           </div>
         </div>
       </div>
-      <div class="course-notes">
-        <p id="course-description"></p>
-        <p id="race-instructions">Auto-run. Hold the on-screen buttons or use the keyboard. Hold <kbd>→</kbd> to sprint and <kbd>Space</kbd> or <kbd>↑</kbd> to jump. Hold jump for more airtime. <kbd>Esc</kbd> pauses.</p>
+      <aside class="tape-panel" aria-label="Playback station">
+        <p class="eyebrow">Playback station</p>
+        <div class="featured" id="featured" aria-live="off"><span class="kicker">Loading input tape…</span></div>
+        <div class="intro-actions"><button class="primary" id="hero-watch" disabled>Watch a replay <span aria-hidden="true">▶</span></button><a href="#league">Explore tapes <span aria-hidden="true">↓</span></a></div>
+        <div class="course-notes">
+          <p id="course-description"></p>
+          <p id="race-instructions">Auto-run. Hold the on-screen buttons or use the keyboard. Hold <kbd>→</kbd> to sprint and <kbd>Space</kbd> or <kbd>↑</kbd> to jump. Hold jump for more airtime. <kbd>Esc</kbd> pauses.</p>
+        </div>
+      </aside>
+      <div class="study">
+        <article class="record" id="record" aria-label="Selected replay" hidden></article>
+        <div class="anatomy"><figure class="plate"><img src="./src/night-circuit.jpg" width="1000" height="667" alt="Recorded inputs feed into a shared track. One amber runner takes a different line from the other ghosts."><figcaption><span>Fig. 01</span> Anatomy of a ghost run</figcaption></figure>
+          <p class="lede">People send their agents to record a run. Together, those replays make a league you can watch or race.</p>
+        </div>
       </div>
-      <article class="record" id="record" aria-label="Selected replay" hidden></article>
     </section>
 
     <section class="league" id="league" aria-labelledby="league-title">

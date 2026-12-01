@@ -260,7 +260,8 @@ async function main() {
     if (selected) {
       const caption = document.createElement('div');
       addText(caption, 'kicker', `Replay trace / ${selected.id}`);
-      addText(caption, 'featured-title', `${selected.title} · ${seconds(selected.ticks)}s`);
+      addText(caption, 'featured-title', selected.title);
+      addText(caption, 'featured-credit', `Recorded by ${selected.author} · ${seconds(selected.ticks)}s`);
       el('featured').append(caption, flightPath(ghost, course));
     } else addText(el('featured'), 'kicker', 'Open track / Practice mode');
     el('hero-watch').disabled = !selected;
