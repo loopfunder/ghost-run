@@ -1,8 +1,8 @@
 // The course renderer accepts engine states and never feeds back into physics.
 const palette = {
-  switchyard: ['#222843', '#51436b', '#304059'],
-  viaduct: ['#172d44', '#38506f', '#233c53'],
-  terminus: ['#30243c', '#664661', '#403652'],
+  switchyard: ['#40534c', '#c6b38a', '#34453f'],
+  viaduct: ['#304752', '#acc8c4', '#263b43'],
+  terminus: ['#514244', '#d8ad82', '#403738'],
 };
 
 function skyline(ctx, width, ground, camera, color, layer) {
@@ -40,7 +40,7 @@ function sky(ctx, width, ground, camera, colors) {
     ctx.fillRect(x, y, i % 8 === 0 ? 2 : 1, 1);
   }
   ctx.beginPath();
-  ctx.arc(width * .76, ground * .30, 20, 0, Math.PI * 2);
+  ctx.arc(width * .76, ground * .30, 16, 0, Math.PI * 2);
   ctx.fillStyle = colors[1];
   ctx.shadowBlur = 28;
   ctx.shadowColor = colors[1];
@@ -115,27 +115,26 @@ function post(ctx, x, ground, finish) {
   ctx.fillText(finish ? 'FINISH' : 'START', x + 19, ground - 44);
 }
 
-function runner(ctx, x, y, color, ghost = false) {
+function runner(ctx, x, y, color, ghost = false, tick = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = color;
-  ctx.shadowBlur = ghost ? 13 : 12;
+  ctx.shadowBlur = 5;
   ctx.shadowColor = color;
-  ctx.globalAlpha = ghost ? .77 : 1;
+  ctx.globalAlpha = ghost ? .88 : 1;
+  const stride = Math.sin(tick * .55) * 5;
   ctx.beginPath();
-  ctx.moveTo(-8, -2);
-  ctx.lineTo(-12, -6);
-  ctx.lineTo(-6, -13);
-  ctx.lineTo(3, -13);
-  ctx.lineTo(9, -7);
-  ctx.lineTo(9, -2);
-  ctx.closePath();
+  ctx.arc(4, -19, 3.4, 0, Math.PI * 2);
   ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#222639';
-  ctx.fillRect(1, -10, 4, 3);
-  ctx.fillRect(-6, -3, 3, 3);
-  ctx.fillRect(4, -3, 3, 3);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.3;
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-7,-11); ctx.lineTo(-3,-15); ctx.lineTo(2,-14); ctx.lineTo(6,-10); ctx.lineTo(10,-14);
+  ctx.moveTo(2,-14); ctx.lineTo(-2,-8); ctx.lineTo(2+stride,-5); ctx.lineTo(stride,-1);
+  ctx.moveTo(-2,-8); ctx.lineTo(-6-stride,-3); ctx.lineTo(-10-stride,-4);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -161,6 +160,6 @@ export function drawCourse(canvas, course, player, ghost, watching) {
 
   post(ctx, screenX(0), ground, false);
   post(ctx, screenX(course.finish), ground, true);
-  if (ghost) runner(ctx, screenX(ghost.x) + (ghost.x === player.x && !watching ? 7 : 0), ground - ghost.y * unit, '#c6a2fc', true);
-  if (!watching) runner(ctx, screenX(player.x), ground - player.y * unit, '#d5fa81');
+  if (ghost) runner(ctx, screenX(ghost.x) + (ghost.x === player.x && !watching ? 8 : 0), ground - ghost.y * unit, '#d6eedc', true, ghost.tick);
+  if (!watching) runner(ctx, screenX(player.x), ground - player.y * unit, '#ffbb53', false, player.tick);
 }

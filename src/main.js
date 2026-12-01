@@ -56,6 +56,59 @@ function addText(node, className, text) {
   node.append(span);
 }
 
+function tapeStrip(tape) {
+  const strip = document.createElement('span');
+  strip.className = 'tape-strip';
+  strip.setAttribute('aria-hidden', 'true');
+  for (const [mask, duration] of tape) {
+    const segment = document.createElement('i');
+    segment.dataset.mask = mask;
+    segment.style.flexGrow = duration;
+    strip.append(segment);
+  }
+  return strip;
+}
+
+function flightPath(frames, course) {
+  const svgNode = (name, attributes) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    return node;
+  };
+  const plot = svgNode('svg', { viewBox: '0 0 188 38', 'aria-hidden': 'true' });
+  const points = frames.map(({ x, y }) => `${(4 + 180 * x / course.finish).toFixed(2)},${(33 - y * .74).toFixed(2)}`);
+  plot.append(svgNode('polyline', { points: points.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }));
+  const dot = svgNode('circle', { r: 3, fill: 'currentColor', cx: 4, cy: 33 });
+  plot.append(dot);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    dot.setAttribute('cx', '0');
+    dot.setAttribute('cy', '0');
+    const motion = svgNode('animateMotion', { values: points.map(point => point.replace(',', ' ')).join(';'), calcMode: 'linear', dur: `${Math.min(4.5, (frames.length - 1) / TICKS_PER_SECOND)}s`, begin: 'indefinite', fill: 'freeze' });
+    dot.append(motion);
+    requestAnimationFrame(() => { if (motion.isConnected) motion.beginElement(); });
+  }
+  return plot;
+}
+
+async function copyRun(link, button, run) {
+  try {
+    await navigator.clipboard.writeText(link.href);
+    button.textContent = 'Copied';
+    el('copy-status').textContent = `Link copied for ${run.title}.`;
+    setTimeout(() => { button.textContent = 'Copy link'; }, 2000);
+  } catch {
+    const field = document.createElement('input');
+    field.readOnly = true;
+    field.value = link.href;
+    field.setAttribute('aria-label', `Link to ${run.title}`);
+    button.after(field);
+    field.focus();
+    field.select();
+    field.addEventListener('blur', () => field.remove(), { once: true });
+    el('copy-status').textContent = 'Link selected. Use your device’s Copy command.';
+  }
+}
+
 async function main() {
   const courses = await Promise.all(courseIds.map(async (id) => compileCourse(await fetchJson(`./courses/${id}.json`))));
   const { runs, preview } = await loadRuns(courses);
@@ -75,12 +128,26 @@ async function main() {
     const item = document.createElement('li');
     el('run-list').append(item);
     const link = appendLink(item, `#${run.id}`);
+    addText(link, 'tape-id', `Tape ${run.id.toUpperCase()} / ${courses.find(({ id }) => id === run.course)?.title ?? run.course}`);
     addText(link, 'run-name', run.title);
+    addText(link, 'run-meta', `Recorded by ${run.author}`);
+    link.append(tapeStrip(run.tape));
     addText(link, 'run-time', `${seconds(run.ticks)}s`);
-    addText(link, 'run-meta', `${courses.find(({ id }) => id === run.course)?.title ?? run.course} · ${run.author} · ${run.ticks} ticks`);
+    addText(link, 'run-stats', `${run.ticks} ticks · ${run.tape.length} input pairs`);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy';
+    button.textContent = 'Copy link';
+    button.setAttribute('aria-label', `Copy link to ${run.title}`);
+    button.addEventListener('click', () => copyRun(link, button, run));
+    item.append(button);
     return [run.id, link];
   }));
-  el('run-count').textContent = preview ? `${runs.length} preview ghosts` : `${runs.length} verified ${runs.length === 1 ? 'run' : 'runs'}`;
+  if (!runs.length) {
+    el('empty').hidden = false;
+    el('empty').textContent = preview ? 'The tape library could not load. Reload to try again, or start a practice race.' : 'No tapes on file yet. Try a practice race, or add the first ghost with your agent.';
+  }
+  el('run-count').textContent = preview ? (runs.length ? `${runs.length} preview ghosts` : 'Library unavailable') : `${runs.length} verified ${runs.length === 1 ? 'run' : 'runs'}`;
 
   function syncControls() {
     pauseButton.hidden = phase !== 'running' && phase !== 'paused';
@@ -182,6 +249,16 @@ async function main() {
     tick = 0;
     player = startRun();
     el('course-name').textContent = course.title;
+    document.title = selected ? `${selected.title} · ${course.title} | Ghost Run` : `${course.title} | Ghost Run`;
+    el('lane-code').textContent = selected ? `Course ${String(courses.indexOf(course) + 1).padStart(2, '0')} / Tape ${selected.id.toUpperCase()}` : 'Practice lane';
+    el('featured').replaceChildren();
+    if (selected) {
+      const caption = document.createElement('div');
+      addText(caption, 'kicker', `Replay trace / ${selected.id}`);
+      addText(caption, 'featured-title', `${selected.title} · ${seconds(selected.ticks)}s`);
+      el('featured').append(caption, flightPath(ghost, course));
+    } else addText(el('featured'), 'kicker', 'Open track / Practice mode');
+    el('hero-watch').disabled = !selected;
     el('course-description').textContent = course.description;
     el('ghost-legend').hidden = !selected;
     el('pilot-label').parentElement.hidden = false;
@@ -233,6 +310,13 @@ async function main() {
 
   launch.addEventListener('click', () => resume('race'));
   watch.addEventListener('click', () => resume('watch'));
+  el('hero-watch').addEventListener('click', () => {
+    el('race').scrollIntoView({ block: 'start' });
+    start('watch');
+  });
+  for (const link of runLinks.values()) link.addEventListener('click', () => {
+    if (link.hash === location.hash) canvas.focus();
+  });
   pauseButton.addEventListener('click', () => phase === 'paused' ? resume(mode) : pause());
   window.addEventListener('hashchange', () => {
     // In-page navigation links such as #league retain the current race.
@@ -286,6 +370,12 @@ async function main() {
 }
 
 main().catch((error) => {
+  el('course-name').textContent = 'Track offline';
+  el('lane-code').textContent = 'Course data unavailable';
+  el('featured').textContent = 'Replay unavailable';
+  el('run-count').textContent = 'Unavailable';
+  el('empty').hidden = false;
+  el('empty').textContent = 'The track data did not load. Reload the page to reconnect.';
   el('race-status').textContent = 'The courses could not load. Reload the page to try again.';
   console.error(error);
 });
