@@ -1,4 +1,5 @@
-import { plate, renderLanes, renderRecord } from './catalogue.js';
+import { mountGrid } from './starting-grid.js';
+import { plate, renderRecord } from './catalogue.js';
 import { compileCourse, JUMP, SPRINT, startRun, step, TICKS_PER_SECOND } from './engine.js';
 import { frameAt, ghostFrames, heldMask, seconds, selectionFor } from './race.js';
 import { drawCourse } from './view.js';
@@ -16,7 +17,7 @@ const controls = new Map();
 const controlButtons = new Map([[el('sprint'), SPRINT], [el('jump'), JUMP]]);
 
 async function fetchJson(url) {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000), cache: 'no-cache' });
   if (!response.ok) throw new Error(`Could not load ${url}`);
   return response.json();
 }
@@ -24,8 +25,8 @@ async function fetchJson(url) {
 async function loadRuns(courses) {
   try {
     const index = await fetchJson('./runs/index.json');
-    if (index.version !== 1 || !Array.isArray(index.runs)) throw new Error('Invalid run registry');
-    return { runs: index.runs, open: index.open, preview: false };
+    if (index.version !== 1 || !Array.isArray(index.runs) || (index.open != null && !Array.isArray(index.open))) throw new Error('Invalid run registry');
+    return { ...index, preview: false };
   } catch {
     const candidates = await Promise.allSettled(seedIds.map((id) => fetchJson(`./runs/${id}.json`)));
     const runs = candidates.flatMap((candidate) => {
@@ -112,9 +113,8 @@ async function copyRun(link, button, run) {
 
 async function main() {
   const courses = await Promise.all(courseIds.map(async (id) => compileCourse(await fetchJson(`./courses/${id}.json`))));
-  const { runs, open, preview } = await loadRuns(courses);
-  if (open?.length) renderLanes(el('lane-grid'),open);
-  el('lane-count').textContent = open ? open.length + ' open' : 'Availability on the desk';
+  const initial = await loadRuns(courses);
+  let runs = [], replaying = false, grid, renderedRuns, trackMap, liveSelection;
   let course, selected, ghost;
   let player = startRun(), tick = 0;
   let phase = 'idle', mode = 'race';
@@ -125,9 +125,15 @@ async function main() {
     const link = appendLink(nav, `#course-${entry.id}`, 'course');
     addText(link, '', String(i + 1).padStart(2, '0'));
     link.append(document.createTextNode(entry.title));
+    link.onclick = event => {
+      if (!replaying || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selectFromHash(false, link.hash);
+    };
     return [entry.id, link];
   }));
-  const runLinks = new Map(runs.map((run) => {
+  const runLinks = new Map();
+  function addRun(run) {
     const item = document.createElement('li');
     el('run-list').append(item);
     const link = appendLink(item, `#${run.id}`);
@@ -145,13 +151,54 @@ async function main() {
     button.setAttribute('aria-label', `Copy link to ${run.title}`);
     button.addEventListener('click', () => copyRun(link, button, run));
     item.append(button);
-    return [run.id, link];
-  }));
-  if (!runs.length) {
-    el('empty').hidden = false;
-    el('empty').textContent = preview ? 'The tape library could not load. Reload to try again, or start a practice race.' : 'No tapes on file yet. Try a practice race, or add the first ghost with your agent.';
+    link.onclick = () => {
+      if (replaying) { chooseRun(run.id); return false; }
+      if (link.hash === location.hash) canvas.focus();
+    };
+    return link;
   }
-  el('run-count').textContent = preview ? (runs.length ? `${runs.length} preview ghosts` : 'Library unavailable') : `${runs.length} verified ${runs.length === 1 ? 'run' : 'runs'}`;
+
+  function chooseRun(id) {
+    if (!runs.some(run => run.id === id)) return;
+    if (!replaying) history.replaceState(null, '', '#' + id);
+    selectFromHash(false, '#' + id);
+    canvas.focus({ preventScroll: true });
+    el('race').scrollIntoView({ block: 'start' });
+  }
+  function updateRace(next, historyMode, lastId, preview, atEnd) {
+    const changedMode = historyMode !== replaying;
+    if (changedMode && historyMode) liveSelection = selected ? '#' + selected.id : '#course-' + course.id;
+    replaying = historyMode;
+    const key = JSON.stringify(next);
+    if (renderedRuns !== key) {
+      const old = new Map(runs.map(run => [run.id, run]));
+      for (const [id, link] of runLinks) {
+        const replacement = next.find(run => run.id === id);
+        if (!replacement || JSON.stringify(old.get(id)) !== JSON.stringify(replacement)) {
+          link.closest('li').remove();
+          runLinks.delete(id);
+        }
+      }
+      // Reuse unchanged run objects so a poll cannot interrupt a race.
+      runs = next.map(run => runLinks.has(run.id) ? old.get(run.id) : run);
+      for (const run of runs) if (!runLinks.has(run.id)) runLinks.set(run.id, addRun(run));
+      for (const [i, run] of runs.entries()) {
+        const list = el('run-list'), row = runLinks.get(run.id).closest('li');
+        if (list.children[i] !== row) list.insertBefore(row, list.children[i] || null);
+      }
+      renderedRuns = key;
+    }
+    el('empty').hidden = Boolean(runs.length);
+    el('empty').textContent = replaying ? 'No tapes at this point in the replay.' : preview ? 'The tape library could not load. Try a practice race.' : 'No tapes on file yet. Try a practice race.';
+    el('run-count').textContent = runs.length + (replaying ? ' in replay' : preview ? ' preview ghosts' : runs.length === 1 ? ' verified run' : ' verified runs');
+    const fallback = runs.some(r => r.id === 'g003') ? '#g003' : '';
+    let hash = changedMode && !replaying ? liveSelection || fallback : location.hash || fallback;
+    if (atEnd && liveSelection) hash = liveSelection;
+    else if (replaying && lastId && runs.some(r => r.id === lastId)) hash = '#' + lastId;
+    else if (!changedMode && selected && runs.some(r => r.id === selected.id)) hash = '#' + selected.id;
+    else if (!changedMode && course && !location.hash.match(/^#g[0-9]{3}$/)) hash = '#course-' + course.id;
+    selectFromHash(false, hash);
+  }
 
   function syncControls() {
     pauseButton.hidden = phase !== 'running' && phase !== 'paused';
@@ -166,7 +213,7 @@ async function main() {
   function paint() {
     const ghostState = ghost && frameAt(ghost, tick);
     const leader = mode === 'watch' ? ghostState : player;
-    drawCourse(canvas, course, player, ghostState, mode === 'watch');
+    trackMap = drawCourse(canvas, course, player, ghostState, mode === 'watch', grid?.scene(), courseIds.indexOf(course.id));
     el('time').textContent = `${seconds(tick)}s`;
     el('track-progress').textContent = `${Math.floor((leader?.x ?? 0) * 100 / course.finish)}%`;
   }
@@ -238,8 +285,8 @@ async function main() {
     frame = requestAnimationFrame(advance);
   }
 
-  function selectFromHash(moveFocus = false) {
-    const { courseId, runId } = selectionFor(location.hash || (runs.some(r=>r.id==='g003') ? '#g003' : ''), courses, runs);
+  function selectFromHash(moveFocus = false, hash = location.hash) {
+    const { courseId, runId } = selectionFor(hash, courses, runs);
     const nextCourse = courses.find(({ id }) => id === courseId);
     const nextRun = runs.find(({ id }) => id === runId);
     if (moveFocus) canvas.focus();
@@ -320,11 +367,10 @@ async function main() {
     el('race').scrollIntoView({ block: 'start' });
     start('watch');
   });
-  for (const link of runLinks.values()) link.addEventListener('click', () => {
-    if (link.hash === location.hash) canvas.focus();
-  });
   pauseButton.addEventListener('click', () => phase === 'paused' ? resume(mode) : pause());
   window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1);
+    if (grid.has(id) && !runs.some(run => run.id === id)) { grid.open(id); return; }
     // In-page navigation links such as #league retain the current race.
     if (!location.hash || /^#(?:g\d{3}|course-)/.test(location.hash)) {
       selectFromHash(/^#g\d{3}$/.test(location.hash));
@@ -371,7 +417,28 @@ async function main() {
     }
   }
 
-  selectFromHash();
+  grid = mountGrid({ courses, initial, updateRace, chooseRun, redraw: () => { if (course) paint(); } });
+  paint();
+  const deepLink = location.hash.slice(1);
+  if (!replaying && grid.has(deepLink) && !runs.some(run => run.id === deepLink)) grid.open(deepLink);
+  function trackPoint(event) {
+    if (!trackMap) return;
+    const bounds = canvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+    const post = trackMap.posts.find(p => Math.abs(p.screenX - x) <= 15 && Math.abs(p.screenY - y) <= 18);
+    return { post, point: { x: Math.max(0, Math.min(course.finish, trackMap.worldX(x))), y: courseIds.indexOf(course.id), slot: post?.slot } };
+  }
+  canvas.addEventListener('pointermove', event => {
+    const hit = trackPoint(event);
+    if (!hit) return;
+    grid.focus(hit.point);
+    canvas.title = hit.post ? hit.post.slot.toUpperCase() + ' · ' + hit.post.label : '';
+  });
+  canvas.addEventListener('click', event => { const post = trackPoint(event)?.post; if (post) grid.open(post.slot); });
+  canvas.addEventListener('focus', () => grid.focus({ x: player.x, y: courseIds.indexOf(course.id), slot: selected?.id }));
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+    if (selected) el('featured').querySelector('svg')?.replaceWith(flightPath(ghost, course));
+  });
   new ResizeObserver(paint).observe(canvas);
 }
 

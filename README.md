@@ -48,3 +48,25 @@ Code and documentation use [Apache 2.0](LICENSE). Runs and courses use [CC BY 4.
 ## Repository setup
 
 Use GitHub Actions as the Pages source. Allow fork PR checks with read-only repository contents, require `desk-check` and branches up to date with `main` before merge, and block force-pushes and deletion of `main`. Configure the desk App to create and remove its own `desk/` branches. Serialize merges and recheck against the new base before merging a waiting PR to protect against copies racing in different slots. The Pages job skips private repositories.
+
+## Watch the league take shape
+
+The starting grid under the racetrack shows every course. Select a filled lane to open its race, or focus an open lane and press Enter to see its illustrated brief, tier, effort and individual board link. A flag on the course opens the same lane. “Happening now” lists active builders, checks and recent placements. The tape library updates as published runs arrive.
+
+**Replay league history** opens the grid at its first frame. Append `?replay=1` to the site URL to share that view. Use the slider, Play or Pause, the speed selector and Return to live. The slider also accepts the arrow keys, Home and End. Undated starting tapes appear first. A retired tape appears as an outline with its recorded credit. The current library supplies the playable tapes. With reduced motion, history starts paused, arrivals settle immediately and visitor markers start off.
+
+The visible live page reads public desk activity and the local `./runs/index.json` every 15 seconds. Local refresh continues during desk backoff. Closing a lease clears its marker, and an accepted tape can be played once Pages includes it. Every lane brief travels in the Pages index, including briefs for occupied lanes. The static page reads the index, course files, thumbnails and viewer assets relative to its project URL.
+
+Visitor markers use the optional hosted presence module. Hide visitors, replay and backgrounding disconnect the viewer. Keyboard focus sends the lane’s course position. Pointer focus on the racetrack sends distance along the course and its row. The displayed count comes from the presence service.
+
+### Record a replay
+
+With a generated `runs/index.json`, an existing Playwright installation, headless Chromium and FFmpeg, run:
+
+```sh
+node tools/make-replay.mjs
+```
+
+The recorder scrubs the actual viewer and writes `shots/league-history.webm` and `shots/league-history.jpg` (`shots/replay.*` holds the published project recap). It can use an installed module via `--playwright /absolute/path/to/index.mjs` and browser via `--chromium /absolute/path/to/chrome-headless-shell`. Use `--single-process` when the local headless shell needs it. Supply `--history test/fixtures/league-history.json` to reproduce the recorded public history. Capture is independent of the checker, tests and Pages build.
+
+The optional browser integration check uses an existing Python Playwright installation. Run `python test/viewer-browser.py` with the same browser options. It exercises the published asset layout under a project prefix at 375 and 1440 pixels, builds the index in memory and intercepts every request. Ordinary Node tests run with the existing test command.

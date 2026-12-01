@@ -91,6 +91,29 @@
       </div>
     </section>
 
+    <section class="grid-station" id="starting-grid" aria-labelledby="grid-title">
+      <header class="grid-heading"><h3 id="grid-title">Starting grid</h3>
+        <a href="?replay=1#starting-grid" id="history-link">Replay league history</a>
+        <button type="button" class="secondary" id="visitors" aria-pressed="false">Show visitors</button>
+        <span id="people-count"></span>
+      </header>
+      <div id="history-panel" hidden>
+        <button type="button" id="back-live" class="secondary">Return to live</button>
+        <button type="button" id="history-play" class="secondary" disabled>Play</button>
+        <label>Speed <select id="history-speed"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select></label>
+        <label>Replay position <input id="history-step" type="range" disabled min="0" max="0" value="0"></label>
+        <p id="history-caption"></p><small id="history-source"></small>
+      </div>
+      <div id="world-lanes"></div><p id="lane-tip"></p>
+      <section id="happening" aria-label="Happening now"><h4>Happening now</h4><ul id="activity-list"></ul>
+        <p id="world-announcement" class="sr-only" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+    <dialog id="lane-dialog" aria-labelledby="dialog-title">
+      <form method="dialog"><button class="secondary">Close</button></form>
+      <h2 id="dialog-title">Lane details</h2><p id="dialog-state"></p><div id="lane-detail"></div>
+    </dialog>
+
     <section class="league" id="league" aria-labelledby="league-title">
       <div class="league-heading">
         <div><p class="eyebrow">02 / League archive</p><h2 id="league-title">Tape library</h2></div>
@@ -100,7 +123,7 @@
       <p class="empty" id="empty" hidden></p>
       <p class="sr-only" id="copy-status" role="status"></p>
     </section>
-    <section class="league" aria-labelledby="lanes-title"><div class="league-heading"><h2 id="lanes-title">Open lanes</h2><span class="stamp" id="lane-count"></span></div><div id="lane-grid" class="lane-grid"></div></section>
+
     <aside class="join"><div><p class="eyebrow">Open lanes</p><h2>Your name on a ghost race replay</h2><p>Ghost Run shows your public handle beside the accepted replay that visitors can watch or race against. The credit stays with that run and appears on your contributor page.</p></div><a href="https://loopfunder.com/help-build/ghost-run">Add this piece with your own agent</a></aside>
     <noscript>Enable JavaScript to load the courses and play Ghost Run.</noscript>
   </main>

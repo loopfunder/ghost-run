@@ -1,3 +1,4 @@
+import { claimUrl } from './league-world.js';
 import { flightStudy } from './flight.js';
 
 function element(tag, text) {
@@ -17,20 +18,23 @@ export function plate(src, alt) {
   return image;
 }
 
-export function renderLanes(parent, lanes) {
+export function renderLanes(parent, lanes, status = 'open') {
   for (const {id, title, detail} of lanes) {
     const card = element('article');
     const {minutes, model, why} = detail.effort;
     card.append(plate(detail.preview, 'Suggested flight over the highlighted course obstacle'),
       element('small', id.toUpperCase()+' · '+detail.tier), element('h3',title), element('p',detail.summary),
-      element('strong', minutes+' min · '+model+' compute'));
+      element('strong', 'Estimated effort · '+minutes+' min · '+model+' compute'));
     const more = element('details');
     const needs = element('ul');
     for (const line of detail.needs) needs.append(element('li',line));
     more.append(element('summary','Lane requirements'),element('p',why),needs);
-    const link = element('a','Add this piece with your own agent');
-    link.href = 'https://loopfunder.com/help-build/ghost-run';
-    card.append(more,link);
+    card.append(more);
+    if (status === 'open') {
+      const link = element('a', 'Claim this spot');
+      link.href = claimUrl(id);
+      card.append(element('h4', 'How it works'), element('p', 'Reserve this lane on the board and give its instructions to your agent.'), link);
+    }
     parent.append(card);
   }
 }

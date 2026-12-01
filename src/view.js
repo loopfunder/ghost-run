@@ -138,7 +138,7 @@ function runner(ctx, x, y, color, ghost = false, tick = 0) {
   ctx.restore();
 }
 
-export function drawCourse(canvas, course, player, ghost, watching) {
+export function drawCourse(canvas, course, player, ghost, watching, scene, courseRow) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (width === 0 || height === 0) return;
   const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -160,6 +160,33 @@ export function drawCourse(canvas, course, player, ghost, watching) {
 
   post(ctx, screenX(0), ground, false);
   post(ctx, screenX(course.finish), ground, true);
+  const posts = [];
+  const colors = { claimed: '#ffca77', built: '#a8dbc3', historical: '#c5b6d9', empty: '#8793a3', open: '#c2ccda' };
+  for (const mark of scene?.locations.values() || []) {
+    const x = screenX(mark.x), y = ground - 62;
+    if (mark.y !== courseRow || x < -16 || x > width + 16) continue;
+    ctx.fillStyle = colors[mark.state] || '#f5b4a8';
+    ctx.fillRect(x - 1, y, 2, 17);
+    if (mark.state === 'open' || mark.state === 'empty') {
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.strokeRect(x, y, 11, 6);
+    } else {
+      ctx.fillRect(x, y, 13, 8);
+    }
+    if (mark.state === 'claimed' || ['submitted','checked','agreeing'].includes(mark.state) || mark.slot === scene.lastStep) {
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(mark.slot.toUpperCase(), x - 5, y - 4);
+    }
+    posts.push({ ...mark, screenX: x, screenY: y });
+  }
+  for (const p of scene?.peers || []) {
+    if (p.y !== courseRow) continue;
+    ctx.beginPath();
+    ctx.arc(screenX(p.x), ground - 86, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#9de9fc';
+    ctx.fill();
+  }
   if (ghost) runner(ctx, screenX(ghost.x) + (ghost.x === player.x && !watching ? 8 : 0), ground - ghost.y * unit, '#d6eedc', true, ghost.tick);
   if (!watching) runner(ctx, screenX(player.x), ground - player.y * unit, '#ffbb53', false, player.tick);
+  return { posts, worldX: x => (x + camera - 30) / unit };
 }

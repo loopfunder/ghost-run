@@ -43,11 +43,15 @@ export function buildRunsIndex(entries) {
   }
   const filled = new Set(runs.map(run => run.id));
   const kit = JSON.parse(readFileSync(join(ROOT,'desk/kit.json'),'utf8'));
-  const open = SLOT_IDS.filter(id => !filled.has(id) && !kit.seedIds.includes(id)).map(id => {
-    const { title, detail } = JSON.parse(readFileSync(join(ROOT,'desk/items',id+'.json'),'utf8'));
-    return {id, title, detail};
+  // Publish lane briefs even when occupied, so a withdrawal can reopen the
+  // correct card before the next build. The static viewer cannot read desk/.
+  const lanes = SLOT_IDS.map(id => {
+    const { title, detail, spec } = JSON.parse(readFileSync(join(ROOT, 'desk/items', id + '.json'), 'utf8'));
+    return { id, title, detail, course: spec.course, reserved: kit.seedIds.includes(id) };
   });
-  return { index: { version: 1, runs, open }, skipped };
+  const open = lanes.filter(lane => !filled.has(lane.id) && !lane.reserved)
+    .map(({ id, title, detail }) => ({ id, title, detail }));
+  return { index: { version: 1, runs, open, lanes }, skipped };
 }
 
 export function addedBy(file, cwd = ROOT) {
