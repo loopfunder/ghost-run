@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "catalog": "runs",
+  "index": "runs/index.json",
+  "checker": "run.mjs",
+  "stage": "run",
+  "registry": "build-runs-index.mjs",
+  "seedIds": [
+    "g001",
+    "g002",
+    "g003"
+  ],
+  "specs": true,
+  "pages": [
+    "index.html",
+    "src",
+    "runs",
+    "courses",
+    "LICENSE",
+    "LICENSE-RUNS",
+    "NOTICE"
+  ]
+}
