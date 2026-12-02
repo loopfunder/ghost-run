@@ -7,6 +7,9 @@ import { drawCourse } from './view.js';
 
 const courseIds = ['switchyard', 'viaduct', 'terminus'];
 const seedIds = ['g003', 'g002', 'g034', 'g001'];
+// The racetrack opens on the strongest accepted tape: the showcase run that lands
+// exactly on the Last Terminus target, then the original terminus run.
+const featuredIds = ['g030', 'g003'];
 const keyBits = new Map([['ArrowRight', SPRINT], ['KeyD', SPRINT], ['Space', JUMP], ['ArrowUp', JUMP], ['KeyW', JUMP]]);
 const tickMs = 1000 / TICKS_PER_SECOND;
 const el = (id) => document.getElementById(id);
@@ -215,7 +218,8 @@ async function main() {
     el('empty').hidden = Boolean(runs.length);
     el('empty').textContent = replaying ? 'No tapes at this point in the replay.' : preview ? 'The tape library could not load. Try a practice race.' : 'No tapes on file yet. Try a practice race.';
     el('run-count').textContent = runs.length + (replaying ? ' in replay' : preview ? ' preview ghosts' : runs.length === 1 ? ' verified run' : ' verified runs');
-    const fallback = runs.some(r => r.id === 'g003') ? '#g003' : '';
+    const lead = featuredIds.find(id => runs.some(r => r.id === id));
+    const fallback = lead ? '#' + lead : '';
     let hash = changedMode && !replaying ? liveSelection || fallback : location.hash || fallback;
     if (atEnd && liveSelection) hash = liveSelection;
     else if (replaying && lastId && runs.some(r => r.id === lastId)) hash = '#' + lastId;
