@@ -94,7 +94,7 @@ export class LeagueWorld {
 export function slotLabel({ state, handle }) {
   if (state === 'claimed') return handle ? 'Claimed by ' + handle : 'Claimed';
   if (inFlight.has(state)) return 'Being checked' + (handle ? ' · ' + handle : '');
-  if (state === 'built' || state === 'historical') return (state === 'historical' ? 'Historical tape · ' : '') + (handle ? 'Placed by ' + handle : 'Placed · credit unavailable');
+  if (state === 'built' || state === 'historical') return (state === 'historical' ? 'Historical tape · ' : '') + (handle ? 'Placed by ' + handle : 'Placed · runner name unavailable');
   if (state === 'pending') return 'Accepted · awaiting published tape';
   return state === 'open' ? 'Open lane' : 'Empty lane';
 }

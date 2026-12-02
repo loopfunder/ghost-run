@@ -24,7 +24,7 @@ export function renderLanes(parent, lanes, status = 'open') {
     const {minutes, model, why} = detail.effort;
     card.append(plate(detail.preview, 'Suggested flight over the highlighted course obstacle'),
       element('small', id.toUpperCase()+' · '+detail.tier), element('h3',title), element('p',detail.summary),
-      element('strong', 'Estimated effort · '+minutes+' min · '+model+' compute'));
+      element('strong', 'Estimated effort · '+minutes+' min · '+model+' effort'));
     const more = element('details');
     const needs = element('ul');
     for (const line of detail.needs) needs.append(element('li',line));
