@@ -1,6 +1,6 @@
 import { appendClaim, plate, renderCrestPair, renderLanes } from './catalogue.js';
 import { crestEvidence } from './crest-marks.js';
-import { deskUrl, LeagueWorld, makeReplay, readJson, relativeTime, slotLabel, watchLeague } from './league-world.js';
+import { countLine, deskUrl, LeagueWorld, makeReplay, readJson, relativeTime, slotLabel, watchLeague } from './league-world.js';
 import { presence } from './league-presence.js';
 import { ghostFrames } from './race.js';
 
@@ -202,7 +202,8 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
     layout();
     if (!replay) activityStrip();
     const runs = world.visibleRuns().filter(run => slots.get(run.id)?.run);
-    updateRace(runs, replay, step?.id, world.preview, replay && plan && position === plan.steps.length, world.lanes);
+    updateRace(runs, replay, step?.id, world.preview, replay && plan && position === plan.steps.length, world.lanes,
+      countLine(world.visibleRuns(), world.board, world.lanes));
     if (selectedLane && dialog.open) detail(selectedLane);
     redraw();
   }
@@ -231,7 +232,7 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
     render(step);
     const count = [...slots.values()].filter(s => s.run || s.state === 'historical').length;
     const when = step?.at ? date.format(new Date(step.at)) + ' UTC' : 'Date unrecorded';
-    const event = step ? step.id.toUpperCase() + ' · ' + (step.remove ? 'Removed' : slotLabel({ state: 'built', handle: slots.get(step.id)?.handle })) : 'Before the first tape';
+    const event = step ? step.id.toUpperCase() + ' · ' + slotLabel({ state: 'built', handle: slots.get(step.id)?.handle }) : 'Before the first tape';
     el('history-caption').textContent = [when, count + (count === 1 ? ' tape' : ' tapes'), event, n === plan.steps.length ? 'Present grid' : ''].filter(Boolean).join(' · ');
     range.setAttribute('aria-valuetext', el('history-caption').textContent);
   }

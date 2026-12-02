@@ -22,7 +22,7 @@ test('an illustrated open lane leads to a claim for that specific lane', () => {
   }
 });
 
-import { LeagueWorld, makeReplay, watchLeague } from '../src/league-world.js';
+import { countLine, LeagueWorld, makeReplay, watchLeague } from '../src/league-world.js';
 import { presence } from '../src/league-presence.js';
 import { buildRunsIndex } from '../tools/registry/registry-format.mjs';
 
@@ -87,11 +87,12 @@ test('recorded replacement, missing seeds, mixed date precision and partial hist
   const timeline = { ...recorded.timeline, items: [...recorded.timeline.items].reverse() };
   const plan = makeReplay(w, timeline);
   assert.equal(plan.frame(0).size, 0);
+  // Removed tapes are left out entirely: g004 appears once, as the current refill.
+  assert.ok(plan.steps.every(step => !step.remove && !step.row.removed_at));
+  assert.equal(plan.steps.filter(step => step.id === 'g004').length, 1);
   const first = plan.steps.findIndex(step => step.id === 'g004');
-  assert.equal(plan.frame(first+1).get('g004').state, 'historical');
-  assert.ok(!plan.frame(first+1).get('g004').run);
-  assert.equal(plan.frame(first+2).has('g004'), false);
-  assert.equal(plan.frame(first+3).get('g004').run.author, '~sol-seed-a');
+  assert.equal(plan.frame(first+1).get('g004').run.author, '~sol-seed-a');
+  for (let i = 0; i <= plan.steps.length; i++) for (const slot of plan.frame(i).values()) assert.notEqual(slot.state, 'historical');
   assert.deepEqual([...plan.frame(plan.steps.length)].map(([id,s])=>[id,s.state]), [...w.lanes.keys()].map(id=>[id,w.slot(id).state]));
   assert.equal(plan.duration, Math.min(40000, plan.steps.length*250));
 });
@@ -191,7 +192,7 @@ test('a request cancelled on hide or replay cannot mutate the resumed world', as
   enable(false);
 });
 
-test('replay respects submillisecond timestamps and prevents an old withdrawal from erasing a replacement', () => {
+test('replay respects submillisecond timestamps and leaves withdrawn tapes out', () => {
   const w = new LeagueWorld();
   w.publish(index('g006','g030'));
   const t = n => '2026-12-01T17:00:00.10000' + n + '+00:00';
@@ -202,8 +203,11 @@ test('replay respects submillisecond timestamps and prevents an old withdrawal f
     { item_id: 'g018', accepted_at: t(5), removed_at: t(6), handle: '~past' },
   ] };
   const plan = makeReplay(w, history);
-  assert.deepEqual(plan.steps.map(s => s.at), [1,2,3,4,5,6].map(t));
-  assert.equal(plan.frame(4).get('g006').handle, '~new');
+  assert.deepEqual(plan.steps.map(s => s.at), [1,3].map(t));
+  assert.equal(plan.frame(1).get('g030').handle, '~first');
+  assert.equal(plan.steps[1].row.handle, '~new');
+  assert.equal(plan.frame(1).has('g018'), false);
+  assert.notEqual(plan.frame(2).get('g018')?.state, 'built');
 });
 
 test('older run-only and open-list Pages indexes remain playable', () => {
@@ -345,4 +349,14 @@ test('a focus return supersedes both old desk replies and shares the outstanding
   assert.equal(world.slot('g006').state, 'study');
   assert.equal(world.slot('g004').state, 'built');
   enable(false);
+});
+
+test('one count line separates founding runs from contributors and takes open and ticket numbers only from the desk', () => {
+  const runs = ['g001','g002','g003','g034','g004','g005'].map(id => ({ id }));
+  const lanes = new Map(['g001','g002','g003','g034'].map(id => [id, { id, reserved: true }]));
+  const board = new Map([['g004','merged'],['g005','merged'],['g008','merged'],['g006','open'],['g007','open'],['g009','taken']]
+    .map(([item_id, state]) => [item_id, { item_id, state }]));
+  assert.equal(countLine(runs, board, lanes), '7 runs built: 4 founding, 3 by contributors · 2 open of 6 tickets');
+  assert.equal(countLine(runs, null, lanes), '6 runs built: 4 founding, 2 by contributors');
+  assert.doesNotMatch(countLine(runs, null, lanes), /open|ticket/);
 });

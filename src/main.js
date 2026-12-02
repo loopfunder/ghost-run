@@ -191,7 +191,7 @@ async function main() {
     canvas.focus({ preventScroll: true });
     el('race').scrollIntoView({ block: 'start' });
   }
-  function updateRace(next, historyMode, lastId, preview, atEnd, lanes) {
+  function updateRace(next, historyMode, lastId, preview, atEnd, lanes, countText) {
     if (lanes) laneMap = lanes;
     const changedMode = historyMode !== replaying;
     if (changedMode && historyMode) liveSelection = selected ? '#' + selected.id : '#course-' + course.id;
@@ -217,7 +217,7 @@ async function main() {
     }
     el('empty').hidden = Boolean(runs.length);
     el('empty').textContent = replaying ? 'No tapes at this point in the replay.' : preview ? 'The tape library could not load. Try a practice race.' : 'No tapes on file yet. Try a practice race.';
-    el('run-count').textContent = runs.length + (replaying ? ' in replay' : preview ? ' preview ghosts' : runs.length === 1 ? ' verified run' : ' verified runs');
+    el('run-count').textContent = replaying ? runs.length + ' in replay' : preview ? runs.length + ' preview ghosts' : countText || runs.length + (runs.length === 1 ? ' verified run' : ' verified runs');
     const lead = featuredIds.find(id => runs.some(r => r.id === id));
     const fallback = lead ? '#' + lead : '';
     let hash = changedMode && !replaying ? liveSelection || fallback : location.hash || fallback;

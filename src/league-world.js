@@ -120,6 +120,23 @@ export class LeagueWorld {
   }
 }
 
+// One honest count line. Founding tapes are built runs that are not desk tickets; the contributors'
+// built number and the open and ticket numbers come only from the desk's board read. Without that read
+// the line keeps the founding/built part (founding = reserved lanes) and states no open or ticket numbers.
+export function countLine(runs, board, lanes) {
+  const word = n => n === 1 ? 'run' : 'runs';
+  if (!(board instanceof Map)) {
+    const founding = runs.filter(run => lanes?.get(run.id)?.reserved).length;
+    return runs.length + ' ' + word(runs.length) + ' built: ' + founding + ' founding, ' + (runs.length - founding) + ' by contributors';
+  }
+  const rows = [...board.values()];
+  const founding = runs.filter(run => !board.has(run.id)).length;
+  const merged = rows.filter(row => row.state === 'merged').length;
+  const open = rows.filter(row => row.state === 'open').length;
+  const built = founding + merged;
+  return built + ' ' + word(built) + ' built: ' + founding + ' founding, ' + merged + ' by contributors · ' + open + ' open of ' + rows.length + ' tickets';
+}
+
 export function slotLabel({ state, handle }) {
   if (state === 'claimed') return handle ? 'Claimed by ' + handle : 'Claimed';
   if (inFlight.has(state)) return 'Being checked' + (handle ? ' · ' + handle : '');
@@ -233,15 +250,14 @@ export function watchLeague(world, render, { read = readJson, schedule = setTime
 
 export function makeReplay(world, timeline) {
   const runs = new Map(world.visibleRuns().map(run => [run.id, run]));
-  const history = (timeline?.items || []).filter(row => world.lanes.has(row?.item_id) && Number.isFinite(Date.parse(row.accepted_at)));
-  const current = new Set(history.filter(row => !row.removed_at).map(row => row.item_id));
-  const former = new Set(history.filter(row => row.removed_at).map(row => row.item_id));
+  const dated = (timeline?.items || []).filter(row => world.lanes.has(row?.item_id) && Number.isFinite(Date.parse(row.accepted_at)));
+  // A removed tape never appears in the public replay; a refill arrives as a normal placement.
+  const history = dated.filter(row => !row.removed_at);
+  const current = new Set(history.map(row => row.item_id));
+  const former = new Set(dated.filter(row => row.removed_at).map(row => row.item_id));
   const steps = [];
   const add = (row, at, remove, order) => steps.push({ id: row.item_id, row, at, remove, order });
-  for (const row of history) {
-    add(row, row.accepted_at, false, Date.parse(row.accepted_at));
-    if (Number.isFinite(Date.parse(row.removed_at))) add(row, row.removed_at, true, Date.parse(row.removed_at));
-  }
+  for (const row of history) add(row, row.accepted_at, false, Date.parse(row.accepted_at));
   for (const [id, run] of runs) {
     if (!current.has(id)) add({ item_id: id, handle: run.author }, null, false, former.has(id) ? Infinity : -Infinity);
   }

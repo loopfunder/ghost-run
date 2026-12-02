@@ -148,3 +148,5 @@ kbd{font:600 .8em var(--mono)}
 .featured-crests span{display:inline-block}
 .featured-delta{font:700 .76rem/1.35 var(--mono);color:var(--soft)}
 @media(max-width:440px){.record table{font-size:.82rem}.record th,.record td{padding:.28em .2em}.record .mark-pill{padding:1px 5px;font-size:.68rem}}
+#run-count{white-space:normal;text-align:right;max-width:34rem}
+@media (max-width:600px){.league-heading{flex-wrap:wrap;align-items:start}#run-count{text-align:left;max-width:none}}
