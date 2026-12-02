@@ -18,11 +18,11 @@ export function plate(src, alt) {
   return image;
 }
 
-export function renderLanes(parent, lanes, status = 'open') {
+export function renderLanes(parent, lanes, status = 'study') {
   for (const {id, title, detail} of lanes) {
     const card = element('article');
     const {minutes, model, why} = detail.effort;
-    card.append(plate(detail.preview, 'Suggested flight over the highlighted course obstacle'),
+    card.append(plate(detail.preview, 'Course diagram marking the obstacles in the brief'),
       element('small', id.toUpperCase()+' · '+detail.tier), element('h3',title), element('p',detail.summary),
       element('strong', 'Estimated effort · '+minutes+' min · '+model+' effort'));
     const more = element('details');
@@ -30,13 +30,17 @@ export function renderLanes(parent, lanes, status = 'open') {
     for (const line of detail.needs) needs.append(element('li',line));
     more.append(element('summary','Lane requirements'),element('p',why),needs);
     card.append(more);
-    if (status === 'open') {
-      const link = element('a', 'Claim this spot');
-      link.href = claimUrl(id);
-      card.append(element('h4', 'How it works'), element('p', 'Reserve this lane on the board and give its instructions to your agent.'), link);
-    }
+    if (status === 'open') appendClaim(card, id);
     parent.append(card);
   }
+}
+
+export function appendClaim(card, id) {
+  const link = element('a', 'Claim this spot');
+  link.href = claimUrl(id);
+  const content = [element('h4', 'How it works'), element('p', 'Reserve this lane on the board and give its instructions to your agent.'), link];
+  card.append(...content);
+  return content;
 }
 
 export function renderRecord(parent, run, course, frames) {

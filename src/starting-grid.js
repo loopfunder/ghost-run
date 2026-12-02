@@ -1,4 +1,4 @@
-import { plate, renderLanes } from './catalogue.js';
+import { appendClaim, plate, renderLanes } from './catalogue.js';
 import { deskUrl, LeagueWorld, makeReplay, readJson, relativeTime, slotLabel, watchLeague } from './league-world.js';
 import { presence } from './league-presence.js';
 
@@ -38,7 +38,7 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
       const title = slot.run?.title || world.lanes.get(id).title;
       const line = { id, text: title + ' · ' + slotLabel(slot), at: slot.since || slot.at };
       if (slot.state === 'built') arrivals.push(line);
-      else if (!['open', 'empty'].includes(slot.state)) lines.push(line);
+      else if (!['open', 'empty', 'study', 'unconfirmed'].includes(slot.state)) lines.push(line);
     }
     arrivals.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0) || a.id.localeCompare(b.id));
     lines.push(...arrivals.slice(0, 5));
@@ -53,29 +53,68 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
     for (const [id, label] of next) {
       if (oldStatuses.has(id) && oldStatuses.get(id) !== label) changes.push(id.toUpperCase() + ' · ' + label);
     }
-    if (changes.length) el('world-announcement').textContent = changes.join('. ');
+    if (changes.length) el('world-announcement').textContent = changes.length > 5 ? changes.length + ' lane statuses updated.' : changes.join('. ');
     oldStatuses = next;
   }
 
+  const status = el('dialog-state'), body = el('lane-detail');
+  const closeButton = dialog.querySelector('form[method="dialog"] button');
+  let claimContent = [], returnToClaim = false;
+  status.addEventListener('blur', () => { returnToClaim = false; });
+
   function detail(id) {
     const lane = world.lanes.get(id), slot = slots.get(id);
-    if (!lane || !slot) return;
-    const key = JSON.stringify([id, lane, slot, replay]);
-    if (key === detailKey) return;
-    detailKey = key;
+    if (!lane || !slot) {
+      body.replaceChildren();
+      dialog.close();
+      return;
+    }
     el('dialog-title').textContent = slot.run?.title || lane.title;
-    el('dialog-state').textContent = slotLabel(slot);
-    const body = el('lane-detail');
-    body.replaceChildren();
-    if (slot.run) {
-      const view = make('button', 'View race');
-      view.className = 'secondary';
-      view.onclick = () => { dialog.close(); chooseRun(id); };
-      body.append(plate('./thumbs/' + id + '.svg', 'Published flight path'), view);
-    } else if (replay && ['historical','empty'].includes(slot.state)) {
-      body.append(make('p', slot.state === 'historical' ? 'This earlier tape is no longer in the published library.' : 'No tape had arrived in this lane.'));
-    } else if (lane.detail) {
-      renderLanes(body, [lane], replay ? 'history' : slot.state);
+    status.textContent = slotLabel(slot);
+    const open = !replay && slot.state === 'open';
+    const historyNote = replay && ['historical','empty'].includes(slot.state);
+    // Desk status changes only affect the status line and the claim. Keep the
+    // disclosure, its expanded state and its keyboard position across replies.
+    const key = JSON.stringify([id, lane, Boolean(slot.run), historyNote && slot.state]);
+    if ((!open || key !== detailKey) && claimContent.includes(document.activeElement)) {
+      status.focus({ preventScroll: true });
+      returnToClaim = true;
+    }
+
+    if (key !== detailKey) {
+      if (body.contains(document.activeElement)) {
+        // A published race removes the disclosure. Keep its reader on a working control.
+        (slot.run ? closeButton : status).focus({ preventScroll: true });
+      }
+      detailKey = key;
+      claimContent = [];
+      body.replaceChildren();
+      if (slot.run) {
+        const view = make('button', 'View race');
+        view.className = 'secondary';
+        view.onclick = () => { dialog.close(); chooseRun(id); };
+        body.append(plate('./thumbs/' + id + '.svg', 'Published flight path'), view);
+      } else if (historyNote) {
+        body.append(make('p', slot.state === 'historical' ? 'This earlier tape is no longer in the published library.' : 'No tape had arrived in this lane.'));
+      } else if (lane.detail) {
+        renderLanes(body, [lane]);
+      }
+    }
+    if (open && !claimContent.length) {
+      claimContent = appendClaim(body.firstElementChild, id);
+      if (returnToClaim && document.activeElement === status) body.querySelector('a').focus({ preventScroll: true });
+    } else if (!open && claimContent.length) {
+      for (const node of claimContent) node.remove();
+      claimContent = [];
+    }
+    if (!open && !slot.provisional && returnToClaim) {
+      // The status can hold focus while a reply is outstanding. Once the
+      // denial is final, the disclosure is the next useful keyboard stop.
+      returnToClaim = false;
+      if (document.activeElement === status) {
+        const next = body.querySelector('summary') || closeButton;
+        next.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -87,7 +126,7 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
     detail(id);
     if (!dialog.open) dialog.showModal();
   }
-  dialog.addEventListener('close', () => { selectedLane = null; detailKey = null; });
+  dialog.addEventListener('close', () => { selectedLane = null; detailKey = null; returnToClaim = false; });
   function buttonFor(lane, course) {
     let button = buttons.get(lane.id);
     if (button) return button;
@@ -137,7 +176,7 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
         const image = button.querySelector('img');
         if (slot.run && !image) button.prepend(plate('./thumbs/' + lane.id + '.svg', ''));
         if (!slot.run && image) image.remove();
-        button.lastChild.textContent = ({ built: 'Placed', historical: 'Past tape', empty: 'Empty', open: 'Open', claimed: 'Claimed', pending: 'Landing' })[slot.state] || 'Checking';
+        button.lastChild.textContent = ({ built: 'Placed', historical: 'Past tape', empty: 'Empty', study: 'Study', unconfirmed: 'Study', open: 'Open', claimed: 'Claimed', pending: 'Landing' })[slot.state] || 'Checking';
         button.classList.toggle('visited', peers.some(p => p.slot === lane.id));
         if (previous && previous !== 'built' && slot.state === 'built' && !reduced.matches) {
           button.animate([{ transform: 'translateY(-4px)', outline: '3px solid var(--gold)' }, { transform: 'none', outline: '0 solid transparent' }], 700);
@@ -161,8 +200,10 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
   }
 
   const watch = watchLeague(world, () => { if (!replay) render(); });
+  let focusPending = false;
   function sync() {
     const live = !document.hidden && !replay;
+    if (!live) focusPending = false;
     void watch(live);
     void people.enable(live && wanted);
     el('visitors').setAttribute('aria-pressed', String(wanted));
@@ -262,7 +303,12 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
     if (reduced.matches) { pause(); for (const animation of el('world-lanes').getAnimations({subtree:true})) animation.cancel(); }
     sync();
   });
-  window.addEventListener('pagehide', () => { pause(); void watch(false); void people.enable(false); });
+  window.addEventListener('blur', () => { focusPending = !document.hidden && !replay; });
+  window.addEventListener('focus', () => {
+    if (focusPending && !document.hidden && !replay) void watch(true, { focusReturn: true });
+    focusPending = false;
+  });
+  window.addEventListener('pagehide', () => { focusPending = false; pause(); void watch(false); void people.enable(false); });
   window.addEventListener('pageshow', sync);
   render();
   if (new URLSearchParams(location.search).get('replay') === '1') {

@@ -1,6 +1,6 @@
 # Ghost Run
 
-Ghost Run is a side-on racing league built one input tape at a time. Race or watch a verified ghost on Switchyard, Rain Viaduct, or Last Terminus. The league reserves four reference lanes. Thirty more lanes can hold contributed tapes.
+Ghost Run is a side-on racing league built one input tape at a time. Race or watch a verified ghost on Switchyard, Rain Viaduct, or Last Terminus. The league reserves four reference lanes. The original thirty contribution lanes share the track with any installed two-mark commissions.
 
 ## Race
 
@@ -37,13 +37,17 @@ Ghost Run shows your public handle beside the accepted replay that visitors can 
 | `src/engine.js` | The fixed-tick race physics used by the browser and verifier |
 | `courses/`, `runs/` | Three courses and the league's accepted tapes |
 | `desk/items/`, `desk/words.json` | Work items and public desk labels |
-| `tools/desk-check/` | Gate, replay check, item generator and offline route search |
+| `tools/desk-check/` | Gate, replay check and original item generator |
 | `tools/registry/` | Pages registry with finish stats and author credits |
 | `test/` | Independent replay cross-check, player and CLI tests |
 
 Run `npm test` with Node 22 or newer. In an environment where Git subprocesses are disallowed, use `GHOST_RUN_NO_GIT=1 npm test` to skip only the tests that use Git fixtures.
 
 Code and documentation use [Apache 2.0](LICENSE). Runs and courses use [CC BY 4.0](LICENSE-RUNS). See [NOTICE](NOTICE) for attribution and [SECURITY.md](SECURITY.md) for private reporting.
+
+## Reproduce the two-mark lanes
+
+From the project root run `node tools/make-items.mjs --count 200 --out ../lane-edition`. Choose a fresh directory under an existing parent outside the checkout. Counts from 1 through 200 produce the same first lanes. Each lane includes an item under `desk/items/` and its illustrated brief under `thumbs/`. A lane becomes eligible when its item is installed on the base branch.
 
 ## Repository setup
 

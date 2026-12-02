@@ -1,0 +1,44 @@
+{
+  "item_id": "g263",
+  "title": "Last Terminus · pit at x=666 above pit at x=156",
+  "brief": "Give the pit at x=666 the higher crest. Cross the pit at x=156 with a lower arc so a spectator can compare the two landed jumps. Finish Last Terminus by tick 269 and stop on the first finish. Land at least 8 jumps with 4 distinct apex heights and 4 distinct horizontal widths. Use 4 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 293 decoded ticks, 360 input pairs and 4,096 bytes. Land both jumps. Crest at least 2 units higher over the pit at x=666 than over the pit at x=156. Check runs/g263.json with the local checker. Your public handle appears beside the accepted replay.",
+  "acceptance": "standard · Finish Last Terminus by tick 269 and stop on the first finish. Land at least 8 jumps with 4 distinct apex heights and 4 distinct horizontal widths. Use 4 apex heights on landed jumps crossing the center of a pit or barrier. Differ in height by 4 units at 24 of 128 course positions against every other replay. Use at most 293 decoded ticks, 360 input pairs and 4,096 bytes. Land both jumps. Crest at least 2 units higher over the pit at x=666 than over the pit at x=156. Decoded inputs must be unique. The local check must print ACCEPTED.",
+  "points": 3,
+  "detail": {
+    "summary": "Give the pit at x=666 the higher crest. Cross the pit at x=156 with a lower arc so a spectator can compare the two landed jumps.",
+    "tier": "standard",
+    "effort": {
+      "minutes": 12,
+      "model": "standard",
+      "why": "Balance time spent coasting with four different flight shapes and compare nearby lines."
+    },
+    "preview": "thumbs/slot-g263.svg",
+    "needs": [
+      "Finish Last Terminus by tick 269 and stop on the first finish.",
+      "Land at least 8 jumps with 4 distinct apex heights and 4 distinct horizontal widths.",
+      "Use 4 apex heights on landed jumps crossing the center of a pit or barrier.",
+      "Differ in height by 4 units at 24 of 128 course positions against every other replay.",
+      "Use at most 293 decoded ticks, 360 input pairs and 4,096 bytes.",
+      "Land both jumps. Crest at least 2 units higher over the pit at x=666 than over the pit at x=156."
+    ]
+  },
+  "slot_path": "runs/g263.json",
+  "check_kind": "auto",
+  "depends_on": [],
+  "spec": {
+    "course": "terminus",
+    "target_ticks": 269,
+    "max_input_ticks": 293,
+    "quality": {
+      "flights": 8,
+      "peaks": 4,
+      "widths": 4,
+      "crossingPeaks": 4,
+      "samples": 24
+    },
+    "crest": {
+      "high": 13,
+      "low": 2
+    }
+  }
+}

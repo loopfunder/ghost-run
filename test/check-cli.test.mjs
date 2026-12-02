@@ -41,10 +41,10 @@ test('gated run and final verdict rely on fixed base course, item and copy paths
     return run;
   }
   try {
-    const witness = JSON.parse(readFileSync(join(root,'test/fixtures/flights/g006.json')));
+    const witness = JSON.parse(readFileSync(join(root,'runs/g034.json')));
     const good = stage(copy({...witness,id:'g004'}));
     assert.equal(good.status, 0, good.stdout);
-    assert.match(good.stdout, /^ACCEPTED: g004 \(switchyard, 241 ticks, target \d+, \d+ pairs\)/);
+    assert.match(good.stdout, /^ACCEPTED: g004 \(switchyard, 216 ticks, target \d+, \d+ pairs\)/);
     writeFileSync(join(base, 'g001.json'), bytes);
     const copied = stage(copy(duplicate));
     assert.equal(copied.status, 1);
@@ -68,7 +68,7 @@ test('gated run and final verdict rely on fixed base course, item and copy paths
 function copyChecker(scratch) {
   mkdirSync(join(scratch, 'runs'));
   for (const path of ['package.json', 'src/engine.js', 'tools/desk-check/run.mjs',
-    'src/flight.js','src/race.js', 'tools/desk-check/local.mjs', 'tools/desk-check/template-check.mjs',
+    'tools/desk-check/retired-flights.mjs', 'src/flight.js','src/race.js', 'tools/desk-check/local.mjs', 'tools/desk-check/template-check.mjs',
     'tools/desk-check/lib/strict-json.mjs', 'tools/desk-check/lib/common.mjs',
     'courses/switchyard.json', 'desk/project.json', 'desk/items/g001.json']) {
     mkdirSync(dirname(join(scratch, path)), { recursive: true });

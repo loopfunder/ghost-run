@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { renderLanes } from '../src/catalogue.js';
 
@@ -13,7 +13,7 @@ test('an illustrated open lane leads to a claim for that specific lane', () => {
   try {
     const { item_id: id, title, detail } = JSON.parse(readFileSync(new URL('../desk/items/g018.json', import.meta.url)));
     const list = node('div');
-    renderLanes(list, [{ id, title, detail }]);
+    renderLanes(list, [{ id, title, detail }], "open");
     const link = list.children[0].children.find(child => child.tag === 'a');
     assert.equal(link.href, 'https://loopfunder.com/help-build/ghost-run?claim=g018');
     assert.equal(link.textContent, 'Claim this spot');
@@ -30,6 +30,7 @@ const json = file => JSON.parse(readFileSync(new URL(file, import.meta.url)));
 const recorded = json('./fixtures/league-history.json');
 const fixture = id => json('../desk/items/' + id + '.json');
 const lane = id => ({ id, title: fixture(id).title, detail: fixture(id).detail, course: fixture(id).spec.course });
+const openBoard = (...ids) => ({project:{slug:'ghost-run',state:'open'}, items:ids.map(id=>({...fixture(id),state:'open',live_agents:0}))});
 const run = id => ({ id, author: '~ada', tape: [[1, 42]] });
 const index = (...ids) => ({ version: 1, lanes: ['g004', 'g006', 'g018', 'g030'].map(lane), open: [], runs: ids.map(run) });
 const event = (seq, kind, id = 'g006') => ({ seq, kind, at: '2026-12-01T10:00:00Z', item_id: id, handle: '~ada' });
@@ -39,6 +40,7 @@ const marker = state => ({ state, item_id: 'g006', title: lane('g006').title, ha
 test('leases, checks, release and rejection replace the previous live snapshot', () => {
   const w = new LeagueWorld();
   w.publish(index());
+  w.availability(openBoard('g006'));
   for (const [n, state] of ['claimed','submitted','checked','agreeing'].entries()) {
     w.activity(page(n, [marker(state)]));
     assert.equal(w.slot('g006').state, state);
@@ -54,6 +56,7 @@ test('leases, checks, release and rejection replace the previous live snapshot',
 test('a desk acceptance waits for published bytes and withdrawal suppresses stale Pages copies', () => {
   const w = new LeagueWorld();
   w.publish(index());
+  w.availability(openBoard('g006'));
   w.activity(page(1, [marker('claimed')]));
   w.activity(page(2, [marker('submitted')]));
   w.activity(page(3, [], [{ ...event(3, 'accepted'), tape: [[9, 999]] }]));
@@ -104,6 +107,7 @@ test('visible polling backs off the desk independently, refreshes offline arriva
       urls.push(String(url));
       if (String(url).startsWith('./')) return local;
       if (!online) throw Error('offline');
+      if (String(url).includes('action=board')) return openBoard('g006');
       return page(123, [marker('claimed')]);
     }
   });
@@ -113,7 +117,7 @@ test('visible polling backs off the desk independently, refreshes offline arriva
   online = false;
   time += timer;
   await wake();
-  assert.equal(w.slot('g006').state, 'open');
+  assert.equal(w.slot('g006').state, 'unconfirmed');
   assert.match(urls.at(-1), /since=123/);
   local = index('g006');
   const before = urls.length;
@@ -128,7 +132,9 @@ test('visible polling backs off the desk independently, refreshes offline arriva
 
 test('Pages publishes every lane brief including occupied lanes and all three effort tiers', () => {
   const { index: packed } = buildRunsIndex([{ file: 'g001.json', text: readFileSync(new URL('../runs/g001.json', import.meta.url)) }]);
-  assert.equal(packed.lanes.length, 34);
+  const installed = readdirSync(new URL('../desk/items/', import.meta.url))
+    .filter(name => /^g[0-9]{3}\.json$/.test(name)).map(name => name.slice(0, -5)).sort();
+  assert.deepEqual(packed.lanes.map(lane => lane.id).sort(), installed);
   for (const data of packed.lanes) {
     assert.deepEqual(data.detail, fixture(data.id).detail);
     assert.equal(data.course, fixture(data.id).spec.course);
@@ -168,14 +174,16 @@ test('a request cancelled on hide or replay cannot mutate the resumed world', as
     schedule: () => 1, cancel: () => {},
   });
   const old = enable(true);
-  const [oldIndex, oldActivity] = pending;
+  const [oldIndex, oldBoard, oldActivity] = pending;
   enable(false);
   pending = [];
   const fresh = enable(true);
   pending[0](index('g006'));
-  pending[1](page(8));
+  pending[1](openBoard('g006'));
+  pending[2](page(8));
   await fresh;
   oldIndex(index());
+  oldBoard(openBoard('g006'));
   oldActivity(page(5, [marker('claimed')]));
   await old;
   assert.equal(w.cursor, '8');
@@ -203,5 +211,138 @@ test('older run-only and open-list Pages indexes remain playable', () => {
   w.publish({ version: 1, runs: [run('g004')] });
   assert.equal(w.slot('g004').state, 'built');
   w.publish({ version: 1, runs: [run('g004')], open: [lane('g018')] });
+  assert.equal(w.slot('g018').state,'unconfirmed');
+  w.availability(openBoard('g018'));
   assert.equal(w.slot('g018').state, 'open');
+});
+
+test('claims require a matching currently open desk row and an available project', () => {
+  const w=new LeagueWorld();w.publish(index());
+  const candidate=openBoard('g006');const row=candidate.items[0];
+  assert.notEqual(w.slot('g006').state,'open','a local commission alone has no claim');
+  w.availability(candidate);
+  assert.equal(w.slot('g006').state,'open');
+  assert.notEqual(w.slot('g018').state,'open','unimported expansion');
+  for(const change of [{state:'taken'},{state:'review'},{state:'merged'},{live_agents:1},{title:'Other brief'},
+    {detail:{...row.detail,needs:['Different requirement']}},{slot_path:'runs/g007.json'}]){
+    w.availability({...candidate,items:[{...row,...change}]});assert.notEqual(w.slot('g006').state,'open');
+  }
+  w.availability({...candidate,project:{...candidate.project,state:'paused'}});assert.notEqual(w.slot('g006').state,'open');
+  w.availability({...candidate,items:[]});assert.notEqual(w.slot('g006').state,'open');
+  w.availability(null);assert.notEqual(w.slot('g006').state,'open');
+  assert.equal(w.lanes.get('g006').detail.preview, row.detail.preview);
+});
+
+test('returning to a visible tab removes the last claim while the new desk read is pending', async () => {
+  const w = new LeagueWorld();
+  w.publish(index()); w.availability(openBoard('g006'));
+  let shown = w.slot('g006').state;
+  const pending = [];
+  const watch = watchLeague(w, () => { shown = w.slot('g006').state; }, {
+    read: url => new Promise(resolve => pending.push({url:String(url), resolve})),
+    schedule: () => 1, cancel: () => {},
+  });
+  const first = watch(true);
+  try {
+    assert.equal(shown,'unconfirmed');
+  } finally {
+    for (const {url,resolve} of pending) {
+      resolve(url.startsWith('./') ? index() : url.includes('action=board') ? openBoard('g006') : page(1));
+    }
+    await first;
+    watch(false);
+  }
+  assert.equal(shown, 'open');
+});
+
+for (const [name, reply, expected] of [
+  ['removed', openBoard(), 'study'],
+  ['taken', { ...openBoard(), items: [{ ...openBoard('g006').items[0], state: 'taken' }] }, 'claimed'],
+  ['malformed', {}, 'unconfirmed'],
+  ['failed', null, 'unconfirmed'],
+]) {
+  test('a ' + name + ' board takes effect while activity and the index are pending', async () => {
+    const world = new LeagueWorld();
+    world.publish(index());
+    const requests = [];
+    let nextPoll, shown;
+    const enable = watchLeague(world, () => { shown = world.slot('g006').state; }, {
+      read: () => {
+        const request = Promise.withResolvers();
+        requests.push(request);
+        return request.promise;
+      },
+      schedule: fn => { nextPoll = fn; }, cancel() {},
+    });
+    const first = enable(true);
+    requests[0].resolve(index());
+    requests[1].resolve(openBoard('g006'));
+    requests[2].resolve(page(1));
+    await first;
+    assert.equal(shown, 'open');
+    const refresh = nextPoll();
+    if (reply) requests[4].resolve(reply);
+    else requests[4].reject(Error('HTTP 503'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(shown, expected);
+    requests[3].resolve(index());
+    requests[5].resolve(page(2));
+    await refresh;
+    assert.equal(shown, expected);
+    enable(false);
+  });
+}
+
+test('a matching board cannot expose a new claim before activity, even across an index render', async () => {
+  const world = new LeagueWorld();
+  world.publish(index());
+  const activity = Promise.withResolvers(), registry = Promise.withResolvers();
+  const states = [];
+  const enable = watchLeague(world, () => states.push(world.slot('g006').state), {
+    read: url => String(url).startsWith('./') ? registry.promise
+      : String(url).includes('action=board') ? Promise.resolve(openBoard('g006')) : activity.promise,
+    schedule: () => 1, cancel() {},
+  });
+  const refresh = enable(true);
+  await new Promise(resolve => setImmediate(resolve));
+  registry.resolve(index());
+  await new Promise(resolve => setImmediate(resolve));
+  activity.resolve(page(3, [marker('claimed')]));
+  await refresh;
+  assert.ok(!states.includes('open'));
+  assert.equal(states.at(-1), 'claimed');
+  enable(false);
+});
+
+test('a focus return supersedes both old desk replies and shares the outstanding index', async () => {
+  const world = new LeagueWorld(), requests = [];
+  world.publish(index());
+  let focusRead;
+  const enable = watchLeague(world, () => {}, {
+    read: (url, signal) => {
+      const request = Promise.withResolvers();
+      requests.push({ url: String(url), signal, ...request });
+      return request.promise;
+    }, schedule: fn => { focusRead = fn; return 1; }, cancel() {},
+  });
+  const old = enable(true);
+  enable(true, { focusReturn: true });
+  const fresh = focusRead();
+  assert.equal(requests.length, 5);
+  const [registry, oldBoard, oldActivity, board, activity] = requests;
+  assert.equal(registry.signal.aborted, false);
+  assert.equal(oldBoard.signal.aborted, true);
+  assert.equal(oldActivity.signal.aborted, true);
+  board.resolve(openBoard());
+  activity.resolve(page(20));
+  await fresh;
+  assert.equal(world.slot('g006').state, 'study');
+  registry.resolve(index('g004'));
+  oldBoard.resolve(openBoard('g006'));
+  oldActivity.resolve(page(21, [marker('claimed')]));
+  await old;
+  assert.equal(world.cursor, '20');
+  assert.equal(world.slot('g006').state, 'study');
+  assert.equal(world.slot('g004').state, 'built');
+  enable(false);
 });

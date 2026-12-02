@@ -7,7 +7,7 @@ import { loadProject } from '../desk-check/lib/common.mjs';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkRun, loadCourse, loadSpec, readRunFile, SLOT_IDS, publishedSpec, referenceRun } from '../desk-check/run.mjs';
+import { checkRun, loadCourse, loadSpec, readRunFile, installedIds, publishedSpec, referenceRun } from '../desk-check/run.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export { handleFrom, parseLog } from './history.mjs';
@@ -45,7 +45,7 @@ export function buildRunsIndex(entries) {
   const kit = JSON.parse(readFileSync(join(ROOT,'desk/kit.json'),'utf8'));
   // Publish lane briefs even when occupied, so a withdrawal can reopen the
   // correct card before the next build. The static viewer cannot read desk/.
-  const lanes = SLOT_IDS.map(id => {
+  const lanes = installedIds(join(ROOT, 'desk/items')).map(id => {
     const { title, detail, spec } = JSON.parse(readFileSync(join(ROOT, 'desk/items', id + '.json'), 'utf8'));
     return { id, title, detail, course: spec.course, reserved: kit.seedIds.includes(id) };
   });
@@ -61,7 +61,7 @@ export function addedBy(file, cwd = ROOT) {
 export function main() {
   const flags = new Set(process.argv.slice(2));
   const entries = [];
-  for (const id of SLOT_IDS) {
+  for (const id of installedIds(join(ROOT, 'desk/items'))) {
     const file = `${id}.json`;
     let text;
     try {

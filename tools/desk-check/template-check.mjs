@@ -4,6 +4,7 @@ import { judgeFile, resultVerdict } from './run.mjs';
 
 export async function runTemplateCheck({ text, itemId, path, root, publication = false }) {
   try {
+    if (path !== `runs/${itemId}.json`) throw new Error('item id must match its slot path');
     const verdict = judgeFile(text, {
       itemId, publication,
       specsDir: join(root, 'desk', 'items'),

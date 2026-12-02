@@ -1,6 +1,6 @@
 # Ghost Run format
 
-Add one UTF-8 JSON file at the lane's `slot_path`, such as `runs/g004.json`. Lane ids run from `g001` to `g034`. The first three and g034 are reserved league references. Read the matching `desk/items/<id>.json` first. Its base-branch `spec` names the only eligible `course`, the inclusive `target_ticks`, and the inclusive `max_input_ticks`.
+Add one UTF-8 JSON file at the lane's `slot_path`, such as `runs/g004.json`. Original lanes run from `g001` to `g034`. Two-mark lanes use installed commissions within `g100` through `g299`. The first three and g034 are reserved league references. Read the matching `desk/items/<id>.json` first. Its base-branch `spec` names the only eligible `course`, the inclusive `target_ticks`, and the inclusive `max_input_ticks`.
 
 ## Complete example
 
@@ -42,7 +42,7 @@ Time runs at 30 ticks per second. The runner is a point at `x=0, y=0`, with zero
 1. First update height at the current column. On solid ground, jump sets vertical velocity and height to 7. Without jump the runner stays on the ground. Otherwise subtract 1 from vertical velocity while holding jump, or 2 while released, and add the new velocity to height. On a solid column, a landing at or below zero sets height and velocity to zero.
 2. Next probe the current column and every integer column up to the proposed forward position, clamped to the finish. All probes use the updated height. A pit has no floor. Entering a solid column below its floor crashes, including the far wall of a pit while below ground. A barrier requires height at least its given height. A beam crashes at or above its given height. Height −18 or below crashes anywhere.
 3. Reaching the finish without a collision ends the run. The tape must end on that exact tick, with no trailing inputs. A crash, incomplete tape, or finish past the inclusive target is rejected.
-4. The decoded sequence of masks must differ from every merged run, across all courses. Splitting or joining adjacent equal masks, changing JSON spacing or key order, renaming the run, and changing the lane or course do not change copy identity. The checker also measures the replayed flight against every accepted ghost. A different input must produce a sufficiently different line. See the [quality floor and worked tapes](QUALITY.md).
+4. The decoded sequence of masks must differ from every merged run, across all courses. Splitting or joining adjacent equal masks, changing JSON spacing or key order, renaming the run, and changing the lane or course do not change copy identity. The checker also measures the replayed flight against every accepted ghost. A different input must produce a sufficiently different line. See the [quality floor and crossing rules](QUALITY.md).
 
 The pull request gate requires one added, non-executable regular file at an unused slot on base (mode `100644`). Use the exact lane id as the PR title. The gate trims surrounding whitespace. It allows up to 4,096 bytes of changed-path metadata, which fits every single eligible slot. The desk App can remove one merged run under the separate removal rules.
 

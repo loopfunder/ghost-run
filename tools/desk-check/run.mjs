@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Replay one bounded input tape. Course, item limits and existing tapes are
 // read from the base checkout in CI. See docs/FORMAT.md for the data format.
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { retiredFlights } from './retired-flights.mjs';
 import { flightStudy, differingSamples } from '../../src/flight.js';
 import { ghostFrames } from '../../src/race.js';
 import { parseArgs } from 'node:util';
 import { compileCourse } from '../../src/engine.js';
-import { decodeUtf8, finish, readPrefix, safeText, summary } from './lib/common.mjs';
+import { decodeUtf8, finish, readPrefix, readBoundedFile, safeText, summary } from './lib/common.mjs';
 import { parseStrictJson } from './lib/strict-json.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -19,7 +20,16 @@ const MAX_TICKS = 900;
 const RUN_FIELDS = ['id', 'title', 'course', 'tape'];
 const SPEC_FIELDS = ['course', 'target_ticks', 'max_input_ticks', 'quality'];
 const COURSE_ID = /^[a-z][a-z0-9-]{0,31}$/;
-export const SLOT_IDS = Object.freeze(Array.from({ length: 34 }, (_, i) => `g${String(i + 1).padStart(3, '0')}`));
+const originalIds = Array.from({ length: 34 }, (_, i) => `g${String(i + 1).padStart(3, '0')}`);
+const editionIds = Array.from({ length: 200 }, (_, i) => 'g' + (100 + i));
+export const SLOT_IDS = Object.freeze([...originalIds, ...editionIds]);
+const slotIds = new Set(SLOT_IDS);
+const edition = new Set(editionIds);
+// Only an exact item loaded from the trusted base can authorize an edition run.
+const commissionIds = new WeakMap();
+export function installedIds(dir) {
+  return [...originalIds, ...editionIds.filter(id => existsSync(join(dir, id + '.json')))];
+}
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const hasExactFields = (value, fields) => isRecord(value) && Object.keys(value).length === fields.length
   && fields.every((field) => Object.hasOwn(value, field));
@@ -28,7 +38,9 @@ const isCourseId = (id) => typeof id === 'string' && id === id.trim() && COURSE_
 const rejected = (reason, stats) => ({ ok: false, reason, stats });
 
 export function validateSpec(spec) {
-  if (!hasExactFields(spec, SPEC_FIELDS) || !isCourseId(spec.course)) {
+  const hasCrest = spec && Object.hasOwn(spec, 'crest');
+  const fields = hasCrest ? [...SPEC_FIELDS, 'crest'] : SPEC_FIELDS;
+  if (!hasExactFields(spec, fields) || !isCourseId(spec.course)) {
     return 'base item spec must give course, target_ticks and max_input_ticks';
   }
   if (!isBoundedInteger(spec.max_input_ticks, 1, MAX_TICKS)
@@ -38,14 +50,19 @@ export function validateSpec(spec) {
   const q = spec.quality;
   if (!hasExactFields(q, ['flights', 'peaks', 'widths', 'crossingPeaks', 'samples']) ||
       !Object.values(q).every(n => isBoundedInteger(n, 0, 128))) return 'base item spec needs bounded flight quality limits';
+  if (hasCrest) {
+    const c = spec.crest;
+    if (!hasExactFields(c, ['high', 'low']) || ![c.high, c.low].every(n => isBoundedInteger(n, 0, 63)) ||
+        c.high === c.low) return 'base item needs two distinct obstacle indices';
+  }
   return null;
 }
 
 export function loadSpec(dir, itemId) {
-  if (!SLOT_IDS.includes(itemId)) throw new Error('item id must be g001 through g034');
+  if (!slotIds.has(itemId)) throw new Error('unknown lane id');
   let item;
   try {
-    item = JSON.parse(readFileSync(join(dir, `${itemId}.json`), 'utf8'));
+    item = JSON.parse(readBoundedFile(join(dir, `${itemId}.json`), 16384).toString('utf8'));
   } catch {
     throw new Error(`could not read base item desk/items/${itemId}.json`);
   }
@@ -54,6 +71,18 @@ export function loadSpec(dir, itemId) {
   }
   const reason = validateSpec(item.spec);
   if (reason) throw new Error(reason);
+  if (edition.has(itemId)) {
+    if (!item.spec.crest) throw new Error('base edition item needs a crest comparison');
+    const quality = item.spec.quality;
+    const floor = { starter:[6,3,3,3], standard:[8,4,4,4], showcase:[10,6,4,5] }[item.detail?.tier];
+    if (!Array.isArray(floor) || quality.samples < 24 ||
+        [quality.flights,quality.peaks,quality.widths,quality.crossingPeaks].some((value,i) => value < floor[i])) {
+      throw new Error('base edition item needs the tier quality floor');
+    }
+    Object.freeze(quality);
+    Object.freeze(item.spec.crest);
+    commissionIds.set(Object.freeze(item.spec), itemId);
+  } else if (item.spec.crest) throw new Error('unexpected crest comparison on original lane');
   return item.spec;
 }
 
@@ -69,7 +98,7 @@ export function loadCourse(courseId, dir = join(ROOT, 'courses')) {
   return raw;
 }
 
-export function parseRun(input, itemId) {
+export function parseRun(input, itemId, spec) {
   if (typeof input !== 'string' && !Buffer.isBuffer(input)) return rejected('provide the run file as UTF-8 JSON');
   const size = typeof input === 'string' ? Buffer.byteLength(input) : input.length;
   if (size > MAX_BYTES) return rejected(`too large to verify: file exceeds ${MAX_BYTES} bytes`);
@@ -85,7 +114,7 @@ export function parseRun(input, itemId) {
   }
   if (!isRecord(data)) return rejected('run must be a JSON object');
   if (!hasExactFields(data, RUN_FIELDS)) return rejected('run must contain exactly the fields id, title, course and tape');
-  if (!SLOT_IDS.includes(itemId) || data.id !== itemId) return rejected(`id must be ${safeText(itemId, 12)}, matching its slot filename`);
+  if (!slotIds.has(itemId) || data.id !== itemId || (edition.has(itemId) && commissionIds.get(spec) !== itemId)) return rejected(`id must be ${safeText(itemId, 12)}, matching its slot filename`);
   if (typeof data.title !== 'string' || data.title !== data.title.trim()
     || !/^[A-Za-z0-9][A-Za-z0-9 !'(),-]{0,59}$/.test(data.title)) {
     return rejected('title must be 1 to 60 characters, start with a letter or digit, and use only ASCII letters, digits, spaces, or !\'(),-');
@@ -117,7 +146,7 @@ export function checkRun(input, { itemId, spec, course, existing = [] }) {
   const badSpec = validateSpec(spec);
   if (badSpec) return rejected(badSpec);
   if (course?.id !== spec.course) return rejected('base course does not match the item spec');
-  const parsed = parseRun(input, itemId);
+  const parsed = parseRun(input, itemId, spec);
   if (!parsed.ok) return parsed;
   const { data, ticks } = parsed;
   if (data.course !== spec.course) return rejected(`course must be ${spec.course} for this item`);
@@ -146,11 +175,24 @@ export function checkRun(input, { itemId, spec, course, existing = [] }) {
     const needed = spec.quality[metric];
     if (study[metric] < needed) return rejected(`${study[metric]} ${label}, this lane needs at least ${needed} (add ${needed - study[metric]})`, stats);
   }
+  if (spec.crest) {
+    const apexAt = index => {
+      const span = runtime.spans[index];
+      if (!span || span[2] === 'beam') return undefined;
+      const center = (span[0] + span[1]) / 2;
+      return study.arcs.find(arc => arc.launch < center && arc.land > center)?.apex;
+    };
+    const high = apexAt(spec.crest.high), low = apexAt(spec.crest.low);
+    if (high === undefined || low === undefined || high - low < 2)
+      return rejected('the two marked crossings need landed jumps with the high crest at least 2 units above the low crest', stats);
+  }
   for (const peer of existing) {
     if (!spec.quality.samples) break;
     const different = differingSamples(study.heights, peer.heights);
     if (different < spec.quality.samples) return rejected(`flight path differs from runs/${peer.name} at ${different}/128 samples; need ${spec.quality.samples} (change ${spec.quality.samples - different} more)`, stats);
   }
+  const fingerprint = createHash('sha256').update(JSON.stringify(study.heights)).digest('hex');
+  if (retiredFlights.has(fingerprint)) return rejected('this flight matches a retired example or commissioning study', stats);
   return { ok: true, stats };
 }
 
@@ -172,10 +214,10 @@ export function publishedSpec(spec, input, id, deskDir) {
   return { ...spec, quality: { flights:0, peaks:0, widths:0, crossingPeaks:0, samples:0 } };
 }
 
-export function loadExistingKeys(dir, { skipName } = {}) {
+export function loadExistingKeys(dir, { skipName, specsDir = join(dirname(dir), 'desk/items') } = {}) {
   if (!statSync(dir).isDirectory()) throw new Error('base runs path must be a directory');
   const existing = [];
-  for (const id of SLOT_IDS) {
+  for (const id of slotIds) {
     const name = `${id}.json`;
     if (name === skipName) continue;
     let bytes;
@@ -185,7 +227,7 @@ export function loadExistingKeys(dir, { skipName } = {}) {
       if (error.code === 'ENOENT') continue;
       throw new Error(`could not read base run runs/${name}`);
     }
-    const parsed = parseRun(bytes, id);
+    const parsed = parseRun(bytes, id, edition.has(id) ? loadSpec(specsDir, id) : undefined);
     if (!parsed.ok) throw new Error(`invalid base run runs/${name}: ${parsed.reason}`);
     existing.push(referenceRun(parsed.data));
   }
@@ -196,7 +238,7 @@ export function judgeFile(input, { itemId, specsDir, existingDir, skipName, publ
   let spec = loadSpec(specsDir, itemId);
   if (publication) spec = publishedSpec(spec, input, itemId, dirname(specsDir));
   const course = loadCourse(spec.course);
-  const existing = loadExistingKeys(existingDir, { skipName });
+  const existing = loadExistingKeys(existingDir, { skipName, specsDir });
   return checkRun(input, { itemId, spec, course, existing });
 }
 
@@ -226,11 +268,12 @@ function main() {
   try {
     if (values.gate) {
       const gate = JSON.parse(readFileSync(values.gate, 'utf8'));
-      if (!SLOT_IDS.includes(gate.item_id) || gate.path !== `runs/${gate.item_id}.json`) {
+      if (!slotIds.has(gate.item_id) || gate.path !== `runs/${gate.item_id}.json`) {
         throw new Error('gate.json has no matching run path and item id');
       }
       itemId = gate.item_id;
       if (gate.kind === 'remove') {
+        if (edition.has(itemId)) loadSpec(values.specs, itemId);
         // Only the unchanged gate can authorize a removal. No tape is read.
         verdict = {
           stage: 'run', kind: 'remove', accepted: true, item_id: itemId,

@@ -1,6 +1,7 @@
 // Pages owns the tapes. Desk rows describe occupancy and history only.
 export const deskUrl = action => 'https://loopfunder.com/api/desk?' + new URLSearchParams({ action, project: 'ghost-run' });
 export const claimUrl = id => 'https://loopfunder.com/help-build/ghost-run?claim=' + encodeURIComponent(id);
+const awaitingReply = Symbol('awaiting desk reply');
 const laneId = /^g\d{3}$/;
 const inFlight = new Set(['claimed', 'submitted', 'checked', 'agreeing']);
 
@@ -17,11 +18,20 @@ export function relativeTime(at, now = Date.now()) {
   return Math.floor(minutes / 1440) + ' days ago';
 }
 
+function laneBrief(detail) {
+  if (!detail) return null;
+  return JSON.stringify([detail.summary, detail.tier, detail.preview, detail.effort?.minutes,
+    detail.effort?.model, detail.effort?.why, detail.needs]);
+}
+
 export class LeagueWorld {
   runs = new Map();
   lanes = new Map();
   live = new Map();
   accepted = new Map();
+  board = null;
+  claimsPending = false;
+  claimsConfirmed = false;
   removed = new Map();
   observed = new Map();
   cursor = null;
@@ -77,6 +87,15 @@ export class LeagueWorld {
     this.cursor = page.cursor;
   }
 
+  availability(reply, activityReady = true) {
+    this.board = reply?.project?.slug === 'ghost-run' && reply.project.state === 'open' && Array.isArray(reply.items)
+      ? new Map(reply.items.filter(row => laneId.test(row?.item_id)).map(row => [row.item_id, row])) : null;
+    this.claimsConfirmed = activityReady === true;
+    // Only a still-outstanding successful reply could turn this check into a
+    // claim. A failed read, malformed board or mismatched row is definitive.
+    this.claimsPending = this.board ? activityReady === awaitingReply : reply === awaitingReply && activityReady !== false;
+  }
+
   visibleRuns() {
     return [...this.runs.values()].filter(run => !this.removed.has(run.id));
   }
@@ -87,7 +106,17 @@ export class LeagueWorld {
     if (run) return { state: 'built', run, handle: publicHandle(event?.handle) || publicHandle(run.author), at: event?.at || this.observed.get(id) };
     if (this.live.has(id)) return { ...this.live.get(id), handle: publicHandle(this.live.get(id).handle) };
     if (event) return { state: 'pending', handle: publicHandle(event.handle), at: event.at };
-    return { state: this.lanes.get(id)?.detail && !this.lanes.get(id)?.reserved ? 'open' : 'empty' };
+    const lane = this.lanes.get(id);
+    if (!lane?.detail || lane.reserved) return { state: 'empty' };
+    if (!this.board) return { state: 'unconfirmed', provisional: this.claimsPending };
+    const ticket = this.board.get(id);
+    if (!ticket) return { state: 'study' };
+    if (ticket.state === 'taken' || ticket.live_agents > 0) return { state: 'claimed' };
+    if (ticket.state === 'merged') return { state: 'pending' };
+    if (['submitted', 'review'].includes(ticket.state)) return { state: 'submitted' };
+    if (ticket.state !== 'open' || ticket.live_agents !== 0 || ticket.slot_path !== 'runs/' + id + '.json' ||
+        ticket.title !== lane.title || laneBrief(ticket.detail) !== laneBrief(lane.detail)) return { state: 'unconfirmed' };
+    return this.claimsConfirmed ? { state: 'open' } : { state: 'unconfirmed', provisional: this.claimsPending };
   }
 }
 
@@ -96,6 +125,8 @@ export function slotLabel({ state, handle }) {
   if (inFlight.has(state)) return 'Being checked' + (handle ? ' · ' + handle : '');
   if (state === 'built' || state === 'historical') return (state === 'historical' ? 'Historical tape · ' : '') + (handle ? 'Placed by ' + handle : 'Placed · runner name unavailable');
   if (state === 'pending') return 'Accepted · awaiting published tape';
+  if (state === 'unconfirmed') return 'Desk availability unconfirmed';
+  if (state === 'study') return 'Lane study · no desk ticket';
   return state === 'open' ? 'Open lane' : 'Empty lane';
 }
 
@@ -108,36 +139,95 @@ export async function readJson(url, signal) {
 // The local index keeps its own cadence even through a desk outage. Abandon
 // in-flight generations on hide/replay so old responses cannot overwrite live.
 export function watchLeague(world, render, { read = readJson, schedule = setTimeout, cancel = clearTimeout, now = Date.now } = {}) {
-  let session, timer, failures = 0, retryAt = 0;
-  async function poll(current) {
-    const signal = AbortSignal.any([current.signal, AbortSignal.timeout(8000)]);
-    const apply = fn => value => { if (!current.signal.aborted) { fn(value); render(); } };
-    const work = [read('./runs/index.json', signal).then(apply(index => world.publish(index, now()))).catch(() => {})];
-    if (now() >= retryAt) {
-      const url = new URL(deskUrl('activity'));
-      if (world.cursor !== null) url.searchParams.set('since', world.cursor);
-      work.push(read(url, signal).then(apply(page => {
-        world.activity(page);
+  let session, desk, deskWork, timer, focusTimer, failures = 0, retryAt = 0;
+
+  function cancelFocusRead() {
+    if (focusTimer !== undefined) cancel(focusTimer);
+    focusTimer = undefined;
+  }
+
+  function refreshDesk() {
+    cancelFocusRead();
+    desk?.abort();
+    desk = new AbortController();
+    const generation = desk.signal;
+    const signal = AbortSignal.any([generation, AbortSignal.timeout(8000)]);
+    const url = new URL(deskUrl('activity'));
+    if (world.cursor !== null) url.searchParams.set('since', world.cursor);
+    let board = awaitingReply, activityReady = awaitingReply;
+
+    // Either reply can revoke a claim. Only matching replies from this read
+    // can grant one, including when an intervening index update renders lanes.
+    function update() {
+      world.availability(board, activityReady);
+      render();
+    }
+    const boardRead = read(deskUrl('board'), signal).catch(() => null).then(reply => {
+      if (generation.aborted) return;
+      board = reply ?? null;
+      update();
+    });
+    const activityRead = read(url, signal).catch(() => null).then(reply => {
+      if (generation.aborted) return;
+      try {
+        world.activity(reply);
+        activityReady = true;
+      } catch {
+        activityReady = false;
+        world.live.clear();
+      }
+      update();
+    });
+    deskWork = Promise.all([boardRead, activityRead]).then(() => {
+      if (generation.aborted) return;
+      deskWork = null;
+      if (activityReady === true && world.board) {
         failures = 0;
         retryAt = 0;
-      })).catch(() => {
-        if (current.signal.aborted) return;
-        world.live.clear();
+      } else {
         retryAt = now() + Math.min(240000, 15000 * 2 ** ++failures);
-        render();
-      }));
-    }
-    // Start the next period from the request, without overlapping reads.
+      }
+    });
+    return deskWork;
+  }
+
+  async function poll(current) {
     const started = now();
-    await Promise.all(work);
+    const signal = AbortSignal.any([current.signal, AbortSignal.timeout(8000)]);
+    const indexRead = read('./runs/index.json', signal).then(index => {
+      if (current.signal.aborted) return;
+      world.publish(index, now());
+      render();
+    }).catch(() => {});
+    await Promise.all([indexRead, deskWork ?? (started >= retryAt ? refreshDesk() : null)]);
     if (!current.signal.aborted) timer = schedule(() => poll(current), Math.max(0, 15000 - (now() - started)));
   }
-  return enabled => {
-    if (enabled === Boolean(session)) return;
+  return (enabled, { focusReturn = false } = {}) => {
+    if (enabled === Boolean(session)) {
+      if (enabled && focusReturn) {
+        desk?.abort();
+        deskWork = null;
+        cancelFocusRead();
+        if (world.board) {
+          world.availability(awaitingReply, awaitingReply);
+          render();
+        }
+        // Revoke synchronously, then share one desk read across a burst of returns.
+        if (now() >= retryAt) focusTimer = schedule(refreshDesk, 100);
+      }
+      return;
+    }
     cancel(timer);
+    cancelFocusRead();
     session?.abort();
+    desk?.abort();
+    deskWork = null;
+    world.availability(awaitingReply, awaitingReply);
     session = enabled ? new AbortController() : null;
-    if (session) return poll(session);
+    if (session) {
+      render();
+      return poll(session);
+    }
   };
 }
 
