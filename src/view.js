@@ -138,7 +138,69 @@ function runner(ctx, x, y, color, ghost = false, tick = 0) {
   ctx.restore();
 }
 
-export function drawCourse(canvas, course, player, ghost, watching, scene, courseRow) {
+function crestOverlay(ctx, screenX, width, ground, unit, evidence) {
+  if (!evidence) return;
+  const items = [
+    { entry: evidence.high, label: `HIGH ${evidence.high.arc.apex}`, fill: '#ffd78d', ink: '#101c22' },
+    { entry: evidence.low, label: `LOW ${evidence.low.arc.apex}`, fill: '#8ee6d8', ink: '#101c22' },
+  ];
+  ctx.save();
+  ctx.font = '700 11px monospace';
+  const placed = [];
+  for (const item of items) {
+    const [start, end, kind, size] = item.entry.span;
+    const left = screenX(start), right = screenX(end);
+    const ax = screenX(item.entry.arc.summit);
+    const ay = Math.round(ground - item.entry.arc.apex * unit);
+    if (right < -40 || left > width + 40) continue;
+
+    // Highlight the marked obstacle span on the track itself.
+    const capY = kind === 'barrier' ? ground - size * unit : ground;
+    ctx.fillStyle = item.fill;
+    ctx.fillRect(left, capY - 2, Math.max(4, right - left), 4);
+
+    // Dashed vertical guide from the obstacle/ground up to the actual authored apex.
+    ctx.strokeStyle = item.fill;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(ax, capY - 2);
+    ctx.lineTo(ax, ay);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Measured apex ring on the flight line.
+    ctx.beginPath();
+    ctx.arc(ax, ay, 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = item.fill;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#101c22';
+    ctx.stroke();
+
+    const pillW = Math.ceil(ctx.measureText(item.label).width) + 12;
+    const pillH = 18;
+    const pillX = Math.max(6, Math.min(width - pillW - 6, Math.round(ax - pillW / 2)));
+    let pillY = Math.max(28, ay - pillH - 8);
+    if (placed.some(p => !(pillX + pillW + 4 < p.x || p.x + p.w + 4 < pillX) && Math.abs(pillY - p.y) < pillH + 3)) {
+      pillY = Math.min(ground - pillH - 12, pillY + pillH + 4);
+    }
+    placed.push({ x: pillX, y: pillY, w: pillW });
+
+    ctx.fillStyle = item.fill;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+    else ctx.rect(pillX, pillY, pillW, pillH);
+    ctx.fill();
+    ctx.fillStyle = item.ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(item.label, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+  }
+  ctx.restore();
+}
+
+export function drawCourse(canvas, course, player, ghost, watching, scene, courseRow, evidence = null) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (width === 0 || height === 0) return;
   const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -186,6 +248,7 @@ export function drawCourse(canvas, course, player, ghost, watching, scene, cours
     ctx.fillStyle = '#9de9fc';
     ctx.fill();
   }
+  crestOverlay(ctx, screenX, width, ground, unit, evidence);
   if (ghost) runner(ctx, screenX(ghost.x) + (ghost.x === player.x && !watching ? 8 : 0), ground - ghost.y * unit, '#d6eedc', true, ghost.tick);
   if (!watching) runner(ctx, screenX(player.x), ground - player.y * unit, '#ffbb53', false, player.tick);
   return { posts, worldX: x => (x + camera - 30) / unit };

@@ -1,6 +1,8 @@
-import { appendClaim, plate, renderLanes } from './catalogue.js';
+import { appendClaim, plate, renderCrestPair, renderLanes } from './catalogue.js';
+import { crestEvidence } from './crest-marks.js';
 import { deskUrl, LeagueWorld, makeReplay, readJson, relativeTime, slotLabel, watchLeague } from './league-world.js';
 import { presence } from './league-presence.js';
+import { ghostFrames } from './race.js';
 
 const el = id => document.getElementById(id);
 const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -11,6 +13,7 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
   world.publish({ version: 1, ...initial });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const buttons = new Map(), rows = new Map();
+  const courseById = new Map(courses.map(course => [course.id, course]));
   const dialog = el('lane-dialog'), range = el('history-step');
   let slots = new Map(), locations = new Map(), selectedLane, detailKey, peers = [];
   let replay = false, historyRead, plan, position = 0, playing = false, timer, epoch = 0, wanted = !reduced.matches;
@@ -90,14 +93,19 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
       claimContent = [];
       body.replaceChildren();
       if (slot.run) {
+        const course = courseById.get(slot.run.course || lane.course);
+        const evidence = course && lane.crest ? crestEvidence(course, ghostFrames(course, slot.run.tape), lane.crest) : null;
+        const alt = evidence
+          ? `Published flight path marking HIGH ${evidence.high.arc.apex} over ${evidence.high.label} and LOW ${evidence.low.arc.apex} over ${evidence.low.label}`
+          : 'Published flight path';
         const view = make('button', 'View race');
         view.className = 'secondary';
         view.onclick = () => { dialog.close(); chooseRun(id); };
-        body.append(plate('./thumbs/' + id + '.svg', 'Published flight path'), view);
+        body.append(plate('./thumbs/' + id + '.svg', alt), ...(evidence ? [renderCrestPair(evidence)] : []), view);
       } else if (historyNote) {
         body.append(make('p', slot.state === 'historical' ? 'This earlier tape is no longer in the published library.' : 'No tape had arrived in this lane.'));
       } else if (lane.detail) {
-        renderLanes(body, [lane]);
+        renderLanes(body, [lane], 'study', courseById);
       }
     }
     if (open && !claimContent.length) {
@@ -194,7 +202,7 @@ export function mountGrid({ courses, initial, updateRace, chooseRun, redraw }) {
     layout();
     if (!replay) activityStrip();
     const runs = world.visibleRuns().filter(run => slots.get(run.id)?.run);
-    updateRace(runs, replay, step?.id, world.preview, replay && plan && position === plan.steps.length);
+    updateRace(runs, replay, step?.id, world.preview, replay && plan && position === plan.steps.length, world.lanes);
     if (selectedLane && dialog.open) detail(selectedLane);
     redraw();
   }

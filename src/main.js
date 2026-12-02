@@ -1,5 +1,6 @@
 import { mountGrid } from './starting-grid.js';
 import { plate, renderRecord } from './catalogue.js';
+import { crestEvidence } from './crest-marks.js';
 import { compileCourse, JUMP, SPRINT, startRun, step, TICKS_PER_SECOND } from './engine.js';
 import { frameAt, ghostFrames, heldMask, seconds, selectionFor } from './race.js';
 import { drawCourse } from './view.js';
@@ -71,15 +72,36 @@ function tapeStrip(tape) {
   return strip;
 }
 
-function flightPath(frames, course) {
+function flightPath(frames, course, evidence = null) {
   const svgNode = (name, attributes) => {
     const node = document.createElementNS('http://www.w3.org/2000/svg', name);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
     return node;
   };
   const plot = svgNode('svg', { viewBox: '0 0 188 38', 'aria-hidden': 'true' });
-  const points = frames.map(({ x, y }) => `${(4 + 180 * x / course.finish).toFixed(2)},${(33 - y * .74).toFixed(2)}`);
+  const toX = x => 4 + 180 * x / course.finish;
+  const toY = y => 33 - y * .74;
+  const points = frames.map(({ x, y }) => `${toX(x).toFixed(2)},${toY(y).toFixed(2)}`);
+  if (evidence) {
+    for (const [entry, color] of [[evidence.high, '#b87410'], [evidence.low, '#1e7b70']]) {
+      const mx = toX(entry.arc.summit).toFixed(2);
+      const my = toY(entry.arc.apex).toFixed(2);
+      plot.append(svgNode('line', { x1: mx, y1: my, x2: mx, y2: '35', stroke: color, 'stroke-width': 1.2, 'stroke-dasharray': '2 2' }));
+    }
+  }
   plot.append(svgNode('polyline', { points: points.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }));
+  if (evidence) {
+    for (const [entry, fill, stroke] of [[evidence.high, '#ffd78d', '#23342f'], [evidence.low, '#8ee6d8', '#23342f']]) {
+      plot.append(svgNode('circle', {
+        cx: toX(entry.arc.summit).toFixed(2),
+        cy: toY(entry.arc.apex).toFixed(2),
+        r: 3.4,
+        fill,
+        stroke,
+        'stroke-width': 1.2,
+      }));
+    }
+  }
   const dot = svgNode('circle', { r: 3, fill: 'currentColor', cx: 4, cy: 33 });
   plot.append(dot);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -115,6 +137,7 @@ async function main() {
   const courses = await Promise.all(courseIds.map(async (id) => compileCourse(await fetchJson(`./courses/${id}.json`))));
   const initial = await loadRuns(courses);
   let runs = [], replaying = false, grid, renderedRuns, trackMap, liveSelection;
+  let laneMap = new Map(), selectedEvidence = null, selectedCrestKey = null;
   let course, selected, ghost;
   let player = startRun(), tick = 0;
   let phase = 'idle', mode = 'race';
@@ -165,7 +188,8 @@ async function main() {
     canvas.focus({ preventScroll: true });
     el('race').scrollIntoView({ block: 'start' });
   }
-  function updateRace(next, historyMode, lastId, preview, atEnd) {
+  function updateRace(next, historyMode, lastId, preview, atEnd, lanes) {
+    if (lanes) laneMap = lanes;
     const changedMode = historyMode !== replaying;
     if (changedMode && historyMode) liveSelection = selected ? '#' + selected.id : '#course-' + course.id;
     replaying = historyMode;
@@ -213,7 +237,7 @@ async function main() {
   function paint() {
     const ghostState = ghost && frameAt(ghost, tick);
     const leader = mode === 'watch' ? ghostState : player;
-    trackMap = drawCourse(canvas, course, player, ghostState, mode === 'watch', grid?.scene(), courseIds.indexOf(course.id));
+    trackMap = drawCourse(canvas, course, player, ghostState, mode === 'watch', grid?.scene(), courseIds.indexOf(course.id), selectedEvidence);
     el('time').textContent = `${seconds(tick)}s`;
     el('track-progress').textContent = `${Math.floor((leader?.x ?? 0) * 100 / course.finish)}%`;
   }
@@ -289,13 +313,17 @@ async function main() {
     const { courseId, runId } = selectionFor(hash, courses, runs);
     const nextCourse = courses.find(({ id }) => id === courseId);
     const nextRun = runs.find(({ id }) => id === runId);
+    const nextLane = nextRun ? laneMap.get(nextRun.id) : null;
+    const nextCrestKey = JSON.stringify(nextLane?.crest ?? null);
     if (moveFocus) canvas.focus();
-    if (nextCourse === course && nextRun === selected) return;
+    if (nextCourse === course && nextRun === selected && nextCrestKey === selectedCrestKey) return;
     stopClock();
     course = nextCourse;
     selected = nextRun;
+    selectedCrestKey = nextCrestKey;
     ghost = selected && ghostFrames(course, selected.tape);
-    renderRecord(el('record'), selected, course, ghost);
+    selectedEvidence = selected ? crestEvidence(course, ghost, nextLane?.crest) : null;
+    renderRecord(el('record'), selected, course, ghost, nextLane);
     phase = 'idle';
     mode = 'race';
     tick = 0;
@@ -309,7 +337,15 @@ async function main() {
       addText(caption, 'kicker', `Replay trace / ${selected.id}`);
       addText(caption, 'featured-title', selected.title);
       addText(caption, 'featured-credit', `Recorded by ${selected.author} · ${seconds(selected.ticks)}s`);
-      el('featured').append(caption, flightPath(ghost, course));
+      if (selectedEvidence) {
+        const crests = document.createElement('p');
+        crests.className = 'featured-crests';
+        addText(crests, 'mark-pill mark-high', `HIGH ${selectedEvidence.high.arc.apex}`);
+        addText(crests, 'mark-pill mark-low', `LOW ${selectedEvidence.low.arc.apex}`);
+        addText(crests, 'featured-delta', `+${selectedEvidence.delta} units`);
+        caption.append(crests);
+      }
+      el('featured').append(caption, flightPath(ghost, course, selectedEvidence));
     } else addText(el('featured'), 'kicker', 'Open track / Practice mode');
     el('hero-watch').disabled = !selected;
     el('course-description').textContent = course.description;
@@ -437,7 +473,7 @@ async function main() {
   canvas.addEventListener('click', event => { const post = trackPoint(event)?.post; if (post) grid.open(post.slot); });
   canvas.addEventListener('focus', () => grid.focus({ x: player.x, y: courseIds.indexOf(course.id), slot: selected?.id }));
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
-    if (selected) el('featured').querySelector('svg')?.replaceWith(flightPath(ghost, course));
+    if (selected) el('featured').querySelector('svg')?.replaceWith(flightPath(ghost, course, selectedEvidence));
   });
   new ResizeObserver(paint).observe(canvas);
 }

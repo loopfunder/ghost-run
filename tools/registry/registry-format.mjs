@@ -47,7 +47,10 @@ export function buildRunsIndex(entries) {
   // correct card before the next build. The static viewer cannot read desk/.
   const lanes = installedIds(join(ROOT, 'desk/items')).map(id => {
     const { title, detail, spec } = JSON.parse(readFileSync(join(ROOT, 'desk/items', id + '.json'), 'utf8'));
-    return { id, title, detail, course: spec.course, reserved: kit.seedIds.includes(id) };
+    return {
+      id, title, detail, course: spec.course, reserved: kit.seedIds.includes(id),
+      ...(spec.crest ? { crest: spec.crest } : {}),
+    };
   });
   const open = lanes.filter(lane => !filled.has(lane.id) && !lane.reserved)
     .map(({ id, title, detail }) => ({ id, title, detail }));

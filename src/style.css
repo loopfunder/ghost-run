@@ -114,7 +114,7 @@ kbd{font:600 .8em var(--mono)}
 .lane-grid summary,.record summary{cursor:pointer}.lane-grid a{margin-top:auto}
 .record{margin:0;overflow-wrap:anywhere}.record dl{display:flex;flex-wrap:wrap;gap:16px 40px;margin:16px 0}
 .record dd{margin:3px 0;font:600 1.3rem var(--mono)}.record details{margin-top:12px}
-.record table{width:100%;margin-top:12px;text-align:left;font-variant-numeric:tabular-nums}.record th,.record td{border-bottom:1px solid var(--rule);padding:.3em}
+.record table{width:100%;margin-top:12px;text-align:left;font-variant-numeric:tabular-nums}.record th,.record td{border-bottom:1px solid var(--rule);padding:.3em}.record th{overflow-wrap:normal;word-break:normal}
 .grid-station{padding:16px clamp(12px,2vw,24px);background:var(--card);border:1px solid var(--rule);margin-top:12px}
 .grid-heading,#history-panel{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
 .grid-heading h3{margin-right:auto;font-size:1.55rem}.grid-heading a{font-weight:650}
@@ -135,5 +135,16 @@ kbd{font:600 .8em var(--mono)}
 #lane-dialog::backdrop{background:#10231dcc}#lane-dialog form{text-align:right}#lane-detail article>*{margin:10px 0}
 #lane-detail article h3{display:none}#lane-detail details ul{padding-left:20px}#lane-detail a{display:inline-block;padding:10px;background:var(--active);font-weight:700}
 @media(max-width:650px){.grid-row{display:block}.grid-row h4{margin-bottom:5px}.grid-cells{grid-template-columns:repeat(6,1fr)}#activity-list{columns:1}.grid-heading h3{flex-basis:100%}}
-.grid-cells button .trace-plate{width:100%;height:15px;object-fit:cover;object-position:center 65%;border-radius:0;margin-bottom:2px}
+.grid-cells button .trace-plate{width:100%;height:15px;object-fit:cover;object-position:center 72%;border-radius:0;margin-bottom:2px}
 #lane-tip{min-height:1.5em;font-size:.85rem;color:var(--soft);padding:0 0 4px}
+.mark-pill{display:inline-block;padding:2px 7px;border-radius:3px;font:700 .75rem/1.35 var(--mono);letter-spacing:.03em;color:#101c22;border:1px solid #101c2233;white-space:nowrap}
+.mark-high{background:#ffd78d}
+.mark-low{background:#8ee6d8}
+.crest-marks{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px;width:100%}
+.crest-marks li{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:6px 8px;font-size:.84rem;line-height:1.35}
+.crest-compare{background:var(--active);border:1px solid var(--rule);border-left:4px solid var(--gold);border-radius:3px;padding:10px 12px;margin:12px 0}
+.crest-compare-heading{font:700 .8rem/1.4 var(--mono);color:var(--ink)}
+.featured-crests{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.featured-crests span{display:inline-block}
+.featured-delta{font:700 .76rem/1.35 var(--mono);color:var(--soft)}
+@media(max-width:440px){.record table{font-size:.82rem}.record th,.record td{padding:.28em .2em}.record .mark-pill{padding:1px 5px;font-size:.68rem}}
